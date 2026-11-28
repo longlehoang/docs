@@ -1,0 +1,313 @@
+---
+title: "Import file formats: columns, rules and examples"
+description: "Column layouts, validation rules and warning flags for every CSV or Excel file X-Invest imports, from market prices and trades to custodian statements."
+sidebarTitle: "Import files"
+icon: "file-spreadsheet"
+keywords: ["import", "CSV", "XLSX", "file format", "equity prices", "bond valuations", "corporate actions", "broker trades", "fund flows", "opening balances", "custodian statement", "fee invoice"]
+---
+
+X-Invest takes in market data, trades, fund flows, opening balances, benchmark data, fee invoices and custodian statements as files. This page lists every file type: where you upload it, the columns it needs, what X-Invest checks and an example. Sample files for every type are in `backend/samples/` in the X-Invest repository.
+
+## Rules for every file
+
+- Upload `.csv` or `.xlsx`. Old `.xls` files are refused (`LEGACY_XLS_UNSUPPORTED`).
+- A file can be at most 10 MB and 10,000 rows (`FILE_TOO_LARGE`, `ROW_LIMIT_EXCEEDED`).
+- The first row is the header. Column names must match exactly; column order does not matter. A missing required column is refused with `MISSING_COLUMN`.
+- Dates are `YYYY-MM-DD`. Amounts in VND are whole numbers with no thousands separator.
+- A row error is reported with its row number, for example `row 4: ...`.
+
+In the examples below, `<ticker>` stands for a security code from your security master.
+
+## Overview
+
+| File | Screen | Who | After upload |
+|---|---|---|---|
+| Equity prices | **Market Data & Imports** | Ops | Staged, then committed |
+| Bond valuations | **Market Data & Imports** | Ops | Staged, then committed |
+| Corporate actions | **Market Data & Imports** | Ops | Staged, then committed |
+| Broker executed trades | **Market Data & Imports** | Ops | Booked immediately |
+| Aggregate fund flows | **Market Data & Imports** | Ops | Booked immediately |
+| Opening balances | **Fund Setup & Securities**, tab **Onboarding & Cut-Over** | Ops, then Checker approves | Pending approval |
+| Benchmark weights | **Fund Setup & Securities**, tab **Benchmarks & Profiles** | Ops | Saved immediately |
+| Benchmark index values | **Fund Setup & Securities**, tab **Benchmarks & Profiles** | Ops | Saved immediately |
+| Fee invoice | **Governance & Reports** | Ops, then Checker approves settlements | Staged |
+| Custodian statement | **Custodian Reconciliation** | Ops | Compared with the Shadow NAV |
+
+**Staged** files change nothing until you inspect the rows and commit the batch. See [Import batches](/en/reference/statuses#import-batches).
+
+## Market data
+
+<AccordionGroup>
+  <Accordion title="Equity prices (Equity Prices CSV)">
+    End-of-day closing prices for listed shares.
+
+    | Column | Required | Description |
+    |---|---|---|
+    | `price_date` | Yes | Trading date of the price. |
+    | `ticker` | Yes | Must exist in the security master (`UNKNOWN_TICKER`). |
+    | `exchange` | Yes | `HOSE`, `HNX` or `UPCOM`. |
+    | `close_price_vnd` | Yes | Closing price in VND. |
+    | `price_type` | Yes | The sample files use `UNADJUSTED_CLOSE`. |
+    | `volume` | No | Shares traded. Used to detect halted prices. |
+
+    ```csv
+    price_date,ticker,exchange,close_price_vnd,price_type,volume
+    2026-10-22,<ticker>,HOSE,75000,UNADJUSTED_CLOSE,1000000
+    ```
+
+    A price cannot be overwritten once no fund holding the security still has an open day (`MARKET_PRICE_LOCKED`).
+  </Accordion>
+  <Accordion title="Bond valuations (Bond Valuations CSV)">
+    Daily prices for bonds, or the instruction to value at par plus accrued interest.
+
+    | Column | Required | Description |
+    |---|---|---|
+    | `price_date` | Yes | Valuation date. |
+    | `ticker` | Yes | Must be a bond with bond terms (`NOT_A_BOND`). |
+    | `clean_price_vnd` | Yes | Clean price per bond in VND. |
+    | `valuation_method` | Yes | `MARKET_QUOTE`, or `PAR_ACCRUED_FALLBACK` when there is no quote. See [Par plus accrued fallback](/en/reference/glossary#par-plus-accrued-fallback). |
+    | `dirty_price_vnd` | No | Clean price plus accrued interest, if the source provides it. |
+
+    ```csv
+    price_date,ticker,clean_price_vnd,dirty_price_vnd,valuation_method
+    2026-10-23,<bond ticker>,100000,,PAR_ACCRUED_FALLBACK
+    ```
+  </Accordion>
+  <Accordion title="Corporate actions (Corporate Actions CSV)">
+    Dividends, bonus issues and rights issues. See [Corporate action](/en/reference/glossary#corporate-action).
+
+    | Column | Required | Description |
+    |---|---|---|
+    | `ticker` | Yes | The share affected. |
+    | `ca_type` | Yes | `CASH_DIVIDEND`, `STOCK_DIVIDEND`, `BONUS_ISSUE` or `RIGHTS_ISSUE`. |
+    | `ex_date` | Yes | Ex-date. X-Invest processes the action when a fund opens this day. |
+    | `record_date` | Yes | Record date. |
+    | `election_deadline` | For rights | Last day to elect. Required for `RIGHTS_ISSUE`. |
+    | `subscription_payment_date` | No | Date the subscription cash is paid, for rights. |
+    | `payment_or_listing_date` | No | Date the cash is paid or new shares are listed. |
+    | `cash_per_share_vnd` | For cash dividends | Cash per share. |
+    | `cash_in_lieu_per_frac_vnd` | No | Cash paid per fractional share. |
+    | `ratio_new`, `ratio_base` | For stock, bonus and rights | New shares per base shares, for example `20` and `100` for 20%. |
+    | `subscription_price_vnd` | For rights | Price per new share. |
+
+    ```csv
+    ticker,ca_type,ex_date,record_date,election_deadline,subscription_payment_date,payment_or_listing_date,cash_per_share_vnd,cash_in_lieu_per_frac_vnd,ratio_new,ratio_base,subscription_price_vnd
+    <ticker>,STOCK_DIVIDEND,2026-10-26,2026-10-26,,,2026-10-28,,62500,20,100,
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Validation flags
+
+Staged prices can carry warning flags. A flag does not stop the commit; it tells you to look before you commit.
+
+| Flag | Raised when |
+|---|---|
+| `WARNING_MISSING_PREV_CLOSE` | There is no earlier price for the security to compare with. |
+| `WARNING_ZERO_OR_HALTED_PRICE` | The price is zero or negative, or unchanged from the previous close with zero volume. |
+| `WARNING_EXCHANGE_BAND_OUTLIER` | The move from the previous close is larger than the security's daily [price band](/en/reference/glossary#price-band). |
+| `WARNING_DIRTY_PRICE_MISMATCH` | For a bond, the dirty price given does not agree with the clean price plus accrued interest. |
+
+## Trades and fund flows
+
+<AccordionGroup>
+  <Accordion title="Broker executed trades (Broker Executed Trades CSV)">
+    The broker's confirmation of executed trades, imported after market close. Each row is matched to an approved order and booked to the fund in `fund_code`.
+
+    | Column | Required | Description |
+    |---|---|---|
+    | `broker_trade_ref` | Yes | The broker's unique trade reference (`DUPLICATE_BROKER_TRADE_REF`). |
+    | `fund_code` | Yes | Fund the trade belongs to. |
+    | `trade_date` | Yes | Must equal the fund's open day (`TRADE_DATE_NOT_OPEN`). |
+    | `settlement_date` | Yes | Cannot be before the trade date. Equities cannot settle on the trade date. |
+    | `ticker` | Yes | Security traded. |
+    | `side` | Yes | `BUY` or `SELL`. |
+    | `exec_qty` | Yes | Quantity executed. |
+    | `exec_price_vnd` | Yes | Execution price. |
+    | `broker_fee_vnd` | Yes | Broker fee, whole VND, not negative. |
+    | `tax_vnd` | Yes | Tax, whole VND, not negative. |
+    | `parent_order_id` | No | X-Invest order ID to match. |
+    | `client_order_ref` | No | Your order reference, used when `parent_order_id` is empty. |
+    | `accrued_interest_vnd` | No | Accrued interest for bond trades. |
+    | `broker_code` | No | Broker identifier. |
+
+    A matched order must be for the same fund, ticker, side and trade date, and must be `APPROVED` or `PARTIALLY_FILLED`. A fill larger than the order's remaining quantity is refused (`OVERFILL`).
+
+    ```csv
+    broker_trade_ref,parent_order_id,client_order_ref,fund_code,trade_date,settlement_date,ticker,side,exec_qty,exec_price_vnd,accrued_interest_vnd,broker_fee_vnd,tax_vnd,broker_code
+    BRK-DAY1-01,,ORD-DAY1-01,XVN-BAL,2026-10-22,2026-10-26,<ticker>,BUY,50000,130000,0,9750000,0,<broker>
+    ```
+  </Accordion>
+  <Accordion title="Aggregate fund flows (Aggregate Fund Flows CSV)">
+    Total subscriptions and redemptions for the selected fund, per dealing day. Upload while the selected fund's day is open; rows for another fund are refused (`FUND_CODE_MISMATCH`).
+
+    | Column | Description |
+    |---|---|
+    | `flow_ref` | Unique reference (`DUPLICATE_FLOW_REF`). For an ETF basket, repeat the same reference on one row per component. |
+    | `fund_code` | Must be the fund selected on screen. |
+    | `dealing_date` | The day investors dealt. Must be before the valuation day. |
+    | `valuation_date` | Optional. Must be the fund's open day. |
+    | `settlement_date` | Day the cash or basket settles. |
+    | `flow_type` | `OEF_SUB`, `OEF_RED`, `ETF_CREATE` or `ETF_REDEEM`. |
+    | `gross_cash_vnd` | Total cash for an OEF flow. |
+    | `cash_component_vnd` | Cash part of an ETF basket. |
+    | `units_delta` | Units created or cancelled. Must be greater than zero. |
+    | `applied_navps` | Must equal the locked NAVPS of the dealing date (`FORWARD_NAVPS_MISMATCH`). |
+    | `component_ticker`, `component_qty`, `component_cost_vnd` | One basket component per row, for ETF flows. |
+
+    For an OEF flow, `units_delta` must equal `gross_cash_vnd ÷ applied_navps` within 0.0001 units (`UNIT_MISMATCH`).
+
+    ```csv
+    flow_ref,fund_code,dealing_date,settlement_date,flow_type,gross_cash_vnd,cash_component_vnd,units_delta,applied_navps,component_ticker,component_qty,component_cost_vnd
+    FLOW-DAY1-BAL-SUB-01,XVN-BAL,2026-10-21,2026-10-22,OEF_SUB,5000000000,,500000.0000,10000.00,,,
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Onboarding
+
+<AccordionGroup>
+  <Accordion title="Opening balances (Cut-Over CSV File)">
+    Brings an existing fund into X-Invest with its positions, cash, receivables, payables and units as of the cut-over date, taken from the custodian bank. One row per item; the `record_type` column says what the row is. All rows must be for the selected fund and share one `as_of_date`.
+
+    | `record_type` | What it holds | Main columns used |
+    |---|---|---|
+    | `POSITION` | A security holding. | `ticker`, `tradable_qty`, `pending_ca_qty`, `avg_unit_cost_vnd`, `total_cost_vnd`, `market_value_vnd` |
+    | `TERM_DEPOSIT` | A bank deposit. | `ticker`, `bank_issuer_code`, `annual_rate_pct`, `start_date`, `maturity_date`, `early_penalty_rate_pct`, `market_value_vnd` (principal), `accrued_amount_vnd` |
+    | `CASH` | Settled cash. | `settled_cash_vnd` |
+    | `UNSETTLED_TRADE_REC`, `UNSETTLED_TRADE_PAY` | A trade not yet settled at cut-over. | `trade_date`, `settlement_date`, `broker_trade_ref`, `ticker`, `exec_qty`, `exec_price_vnd`, `fee_vnd`, `tax_vnd`, `receivable_or_payable_vnd` |
+    | `FEE_PAYABLE` | An accrued fee not yet paid. | `fee_type`, `receivable_or_payable_vnd` |
+    | `DIVIDEND_COUPON_REC` | A dividend or coupon receivable. | `ticker`, `receivable_or_payable_vnd` |
+    | `CA_PENDING` | A corporate action past its ex-date but not yet settled. | `ticker`, `ca_type`, `ex_date`, `record_date`, `ratio_new`, `ratio_base`, `pending_ca_qty`, `receivable_or_payable_vnd` |
+    | `SUMMARY` | The custodian's official totals. Exactly one row. | `outstanding_units`, `custodian_official_gav_vnd`, `custodian_official_liabilities_vnd`, `custodian_official_nav_vnd`, `custodian_official_navps` |
+
+    X-Invest checks that the file ties out before accepting it:
+
+    - The `SUMMARY` GAV minus liabilities equals the official NAV (`SUMMARY_PARITY_ERROR`).
+    - The rows add up to the `SUMMARY` GAV and liabilities (`GAV_TIE_OUT_FAILED`, `LIABILITIES_TIE_OUT_FAILED`).
+    - NAV divided by units equals the official NAVPS (`NAVPS_TIE_OUT_FAILED`).
+    - A pending corporate action matches exactly one committed corporate action (`CUTOVER_CA_NOT_FOUND`).
+
+    The file has 38 columns; leave the ones a row type does not use empty. Copy the header from `backend/samples/day0_onboarding/`.
+
+    ```csv
+    record_type,fund_code,as_of_date,...,settled_cash_vnd,...,outstanding_units,custodian_official_gav_vnd,custodian_official_liabilities_vnd,custodian_official_nav_vnd,custodian_official_navps
+    CASH,XVN-BAL,2026-10-21,...,10000000000,...,,,,,
+    SUMMARY,XVN-BAL,2026-10-21,...,,...,25000000.0000,250000000000,0,250000000000,10000.00
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Benchmarks
+
+<AccordionGroup>
+  <Accordion title="Benchmark weights (Upload Benchmark Weights CSV)">
+    The target weight of each constituent in a benchmark, from an effective date. All rows must share one `effective_date` (`MIXED_EFFECTIVE_DATES`) and the selected benchmark's code (`BENCHMARK_MISMATCH`).
+
+    | Column | Description |
+    |---|---|
+    | `benchmark_code` | Code of the benchmark selected on screen. |
+    | `effective_date` | Date the weights apply from. |
+    | `ticker` | Constituent security. |
+    | `target_weight_pct` | Weight in percent, greater than 0 and at most 100. |
+
+    ```csv
+    benchmark_code,effective_date,ticker,target_weight_pct
+    VN30,2026-10-21,<ticker>,3.3333
+    ```
+  </Accordion>
+  <Accordion title="Benchmark index values (Upload Benchmark Index Values CSV)">
+    Daily total return index levels, used to compare fund and benchmark returns in reports. Rows for other benchmarks are ignored; at least one row must match (`NO_MATCHING_BENCHMARK_ROWS`).
+
+    | Column | Description |
+    |---|---|
+    | `benchmark_code` | Benchmark code. |
+    | `price_date` | Date of the index level. |
+    | `total_return_index` | Index level, greater than 0. |
+
+    ```csv
+    benchmark_code,price_date,total_return_index
+    VN30,2026-10-21,1500.0000
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Fees
+
+<AccordionGroup>
+  <Accordion title="Fee invoice (Custodian Fee Invoice CSV)">
+    The monthly invoice for fund fees, compared with what X-Invest accrued. Uploaded rows are staged; Ops then submits them as fee settlements for a checker to approve. The same file cannot be uploaded twice for a fund (`DUPLICATE_FILE`).
+
+    | Column | Description |
+    |---|---|
+    | `fund_code` | Fund invoiced. |
+    | `billing_month` | First day of the month billed, for example `2026-10-01`. |
+    | `fee_type` | `MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT` or `OTHER`. |
+    | `invoice_amount_vnd` | Invoiced amount. |
+    | `invoice_ref` | Invoice number. |
+    | `due_date` | Payment due date. |
+
+    ```csv
+    fund_code,billing_month,fee_type,invoice_amount_vnd,invoice_ref,due_date
+    XVN-BAL,2026-10-01,MANAGEMENT,48355168,INV-2026-10-BAL,2026-10-28
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Custodian statement
+
+The custodian bank's end-of-day statement, imported on **Custodian Reconciliation** once the day's Shadow NAV is drafted. Choose **Statement Stage** (**Final Statement** or **Preliminary Statement**) before you import. See [Custodian reconciliation](/en/guide/custodian-reconciliation).
+
+<Tabs>
+  <Tab title="Standard CSV">
+    The X-Invest standard layout. One row per item; `section` says which part of the statement the row belongs to.
+
+    | Column | Description |
+    |---|---|
+    | `valuation_date` | Statement date. Must match the day being reconciled. |
+    | `fund_code` | Must match the fund. |
+    | `section` | `HOLDING`, `CASH`, `FEE_ACCRUAL` or `NAV_SUMMARY`. |
+    | `item_code` | A ticker for `HOLDING`; a cash bucket for `CASH`; a fee type for `FEE_ACCRUAL`; a metric for `NAV_SUMMARY`. |
+    | `qty` | Holding quantity. |
+    | `unit_price_vnd` | Holding unit price. |
+    | `market_value_vnd` | Holding market value, or the cash amount. |
+    | `accrued_amount_vnd` | Accrued interest on a holding, or the accrued fee. |
+    | `metric_value` | Value of a `NAV_SUMMARY` metric. |
+
+    | Section | `item_code` values |
+    |---|---|
+    | `CASH` | `SETTLED_CASH`, `UNSETTLED_SELL_REC`, `UNSETTLED_PAY`, `SUB_REC`, `RED_PAY`, `DIVIDEND_COUPON_REC` |
+    | `FEE_ACCRUAL` | `MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT`, `OTHER` |
+    | `NAV_SUMMARY` | `GAV_VND`, `TOTAL_LIABILITIES_VND`, `NAV_VND`, `OUTSTANDING_UNITS`, `NAVPS` |
+
+    ```csv
+    valuation_date,fund_code,section,item_code,qty,unit_price_vnd,market_value_vnd,accrued_amount_vnd,metric_value
+    2026-10-28,XVN-BAL,HOLDING,<ticker>,220000,130000,28600000000,0,
+    2026-10-28,XVN-BAL,CASH,SETTLED_CASH,,,5832563455,,
+    2026-10-28,XVN-BAL,FEE_ACCRUAL,MANAGEMENT,,,,8082035,
+    2026-10-28,XVN-BAL,NAV_SUMMARY,NAVPS,,,,,10000.83
+    ```
+  </Tab>
+  <Tab title="Bank Excel workbook">
+    Each custodian bank lays out its Excel statement differently. To import a bank's `.xlsx` file as it is, X-Invest needs an approved **custodian mapping profile** for that bank, set up on **Fund Setup & Securities**, tab **Benchmarks & Profiles**. The profile says which sheet holds each section, which row is the header, which column maps to which field, and how the bank names items.
+
+    The 5-day sample statements have four sheets: **NAV Summary**, **Portfolio Holdings**, **Cash Balance** and **Expenses & Fees**.
+
+    An `.xlsx` statement without an approved profile is refused (`PROFILE_REQUIRED`, `PROFILE_NOT_APPROVED`).
+  </Tab>
+</Tabs>
+
+### Statement pre-check
+
+Use **Validate File (Pre-Check)** to test a statement without importing it. X-Invest reports findings at three levels: **Reject** stops the import, **Warn** and **Info** let it continue.
+
+| Check | Level | Finding |
+|---|---|---|
+| Identity | Reject | The statement mixes several dates or funds, is for the wrong date or fund, or has no rows at all. |
+| Arithmetic | Reject | A holding's quantity × unit price differs from its market value by more than 1 VND. |
+| Reference | Reject | A holding row has no item code. |
+| Reference | Warn | A holding's code is not an active ticker in the security master. |
+| Structural drift | Reject | Sheet names, column headers or NAV summary metrics changed since the bank's previous statement. |
+| Structural drift | Info | The set of holdings, cash or fee items, or the row count, changed since the previous statement. |
+
+If a bank deliberately changed its layout, acknowledge the change with **Acknowledge Format Drift** before importing.

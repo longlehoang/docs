@@ -66,7 +66,8 @@
                   "en/reference/alert-codes",
                   "en/reference/statuses",
                   "en/reference/compliance-rules",
-                  "en/reference/funds"
+                  "en/reference/funds",
+                  "en/reference/import-files"
                 ]
               }
             ]
@@ -133,7 +134,8 @@
                   "vi/reference/alert-codes",
                   "vi/reference/statuses",
                   "vi/reference/compliance-rules",
-                  "vi/reference/funds"
+                  "vi/reference/funds",
+                  "vi/reference/import-files"
                 ]
               }
             ]

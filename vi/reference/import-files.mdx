@@ -1,0 +1,313 @@
+---
+title: "Định dạng file nhập: cột, quy tắc và ví dụ"
+description: "Bố cục cột, quy tắc kiểm tra và cờ cảnh báo cho mọi file CSV hoặc Excel X-Invest nhận vào, từ giá thị trường, giao dịch tới sao kê ngân hàng lưu ký."
+sidebarTitle: "File nhập"
+icon: "file-spreadsheet"
+keywords: ["nhập dữ liệu", "CSV", "XLSX", "định dạng file", "giá cổ phiếu", "định giá trái phiếu", "sự kiện quyền", "lệnh khớp", "dòng tiền chứng chỉ quỹ", "số dư đầu kỳ", "sao kê lưu ký", "hóa đơn phí"]
+---
+
+X-Invest nhận dữ liệu thị trường, giao dịch, dòng tiền chứng chỉ quỹ, số dư đầu kỳ, dữ liệu chỉ số tham chiếu, hóa đơn phí và sao kê ngân hàng dưới dạng file. Trang này liệt kê từng loại file: tải lên ở đâu, cần những cột nào, X-Invest kiểm tra gì, kèm ví dụ. File mẫu cho mọi loại nằm trong thư mục `backend/samples/` của mã nguồn X-Invest.
+
+## Quy tắc chung cho mọi file
+
+- Tải lên file `.csv` hoặc `.xlsx`. File `.xls` cũ bị từ chối (`LEGACY_XLS_UNSUPPORTED`).
+- Mỗi file tối đa 10 MB và 10.000 dòng (`FILE_TOO_LARGE`, `ROW_LIMIT_EXCEEDED`).
+- Dòng đầu tiên là tiêu đề. Tên cột phải khớp chính xác; thứ tự cột không quan trọng. Thiếu cột bắt buộc sẽ bị từ chối với `MISSING_COLUMN`.
+- Ngày theo định dạng `YYYY-MM-DD`. Số tiền VND là số nguyên, không có dấu phân cách hàng nghìn.
+- Lỗi theo dòng được báo kèm số dòng, ví dụ `row 4: ...`.
+
+Trong các ví dụ dưới đây, `<ticker>` đại diện cho một mã chứng khoán có trong danh mục chứng khoán của bạn.
+
+## Tổng quan
+
+| File | Màn hình | Ai | Sau khi tải lên |
+|---|---|---|---|
+| Giá cổ phiếu | **Market Data & Imports** | Ops | Tạm giữ, rồi ghi nhận |
+| Định giá trái phiếu | **Market Data & Imports** | Ops | Tạm giữ, rồi ghi nhận |
+| Sự kiện quyền | **Market Data & Imports** | Ops | Tạm giữ, rồi ghi nhận |
+| Lệnh khớp từ công ty chứng khoán | **Market Data & Imports** | Ops | Hạch toán ngay |
+| Dòng tiền chứng chỉ quỹ tổng hợp | **Market Data & Imports** | Ops | Hạch toán ngay |
+| Số dư đầu kỳ | **Fund Setup & Securities**, tab **Onboarding & Cut-Over** | Ops, rồi Checker duyệt | Chờ duyệt |
+| Tỷ trọng chỉ số tham chiếu | **Fund Setup & Securities**, tab **Benchmarks & Profiles** | Ops | Lưu ngay |
+| Giá trị chỉ số tham chiếu | **Fund Setup & Securities**, tab **Benchmarks & Profiles** | Ops | Lưu ngay |
+| Hóa đơn phí | **Governance & Reports** | Ops, rồi Checker duyệt quyết toán | Tạm giữ |
+| Sao kê ngân hàng lưu ký | **Custodian Reconciliation** | Ops | So sánh với Shadow NAV |
+
+File **tạm giữ** (staged) không thay đổi gì cho tới khi bạn kiểm tra các dòng và ghi nhận lô. Xem [Trạng thái](/vi/reference/statuses).
+
+## Dữ liệu thị trường
+
+<AccordionGroup>
+  <Accordion title="Giá cổ phiếu (Equity Prices CSV)">
+    Giá đóng cửa cuối ngày của cổ phiếu niêm yết.
+
+    | Cột | Bắt buộc | Mô tả |
+    |---|---|---|
+    | `price_date` | Có | Ngày giao dịch của giá. |
+    | `ticker` | Có | Phải có trong danh mục chứng khoán (`UNKNOWN_TICKER`). |
+    | `exchange` | Có | `HOSE`, `HNX` hoặc `UPCOM`. |
+    | `close_price_vnd` | Có | Giá đóng cửa, VND. |
+    | `price_type` | Có | File mẫu dùng `UNADJUSTED_CLOSE`. |
+    | `volume` | Không | Khối lượng giao dịch. Dùng để phát hiện mã bị ngừng giao dịch. |
+
+    ```csv
+    price_date,ticker,exchange,close_price_vnd,price_type,volume
+    2026-10-22,<ticker>,HOSE,75000,UNADJUSTED_CLOSE,1000000
+    ```
+
+    Không thể ghi đè giá khi không còn quỹ nào nắm giữ mã đó có ngày đang mở (`MARKET_PRICE_LOCKED`).
+  </Accordion>
+  <Accordion title="Định giá trái phiếu (Bond Valuations CSV)">
+    Giá trái phiếu hằng ngày, hoặc chỉ định định giá theo mệnh giá cộng lãi dự thu.
+
+    | Cột | Bắt buộc | Mô tả |
+    |---|---|---|
+    | `price_date` | Có | Ngày định giá. |
+    | `ticker` | Có | Phải là trái phiếu có điều khoản trái phiếu (`NOT_A_BOND`). |
+    | `clean_price_vnd` | Có | Giá sạch mỗi trái phiếu, VND. |
+    | `valuation_method` | Có | `MARKET_QUOTE`, hoặc `PAR_ACCRUED_FALLBACK` khi không có giá. Xem [Par plus accrued fallback](/vi/reference/glossary#par-plus-accrued-fallback). |
+    | `dirty_price_vnd` | Không | Giá sạch cộng lãi cộng dồn, nếu nguồn cung cấp. |
+
+    ```csv
+    price_date,ticker,clean_price_vnd,dirty_price_vnd,valuation_method
+    2026-10-23,<bond ticker>,100000,,PAR_ACCRUED_FALLBACK
+    ```
+  </Accordion>
+  <Accordion title="Sự kiện quyền (Corporate Actions CSV)">
+    Cổ tức, cổ phiếu thưởng và quyền mua. Xem [Corporate action](/vi/reference/glossary#corporate-action).
+
+    | Cột | Bắt buộc | Mô tả |
+    |---|---|---|
+    | `ticker` | Có | Mã cổ phiếu chịu ảnh hưởng. |
+    | `ca_type` | Có | `CASH_DIVIDEND`, `STOCK_DIVIDEND`, `BONUS_ISSUE` hoặc `RIGHTS_ISSUE`. |
+    | `ex_date` | Có | Ngày giao dịch không hưởng quyền. X-Invest xử lý sự kiện khi quỹ mở ngày này. |
+    | `record_date` | Có | Ngày đăng ký cuối cùng. |
+    | `election_deadline` | Với quyền mua | Hạn đăng ký thực hiện quyền. Bắt buộc với `RIGHTS_ISSUE`. |
+    | `subscription_payment_date` | Không | Ngày nộp tiền mua, với quyền mua. |
+    | `payment_or_listing_date` | Không | Ngày trả tiền hoặc ngày niêm yết cổ phiếu mới. |
+    | `cash_per_share_vnd` | Với cổ tức tiền | Tiền trên mỗi cổ phiếu. |
+    | `cash_in_lieu_per_frac_vnd` | Không | Tiền trả cho mỗi cổ phiếu lẻ. |
+    | `ratio_new`, `ratio_base` | Với cổ tức cổ phiếu, thưởng và quyền mua | Số cổ phiếu mới trên số cổ phiếu gốc, ví dụ `20` và `100` cho tỷ lệ 20%. |
+    | `subscription_price_vnd` | Với quyền mua | Giá mỗi cổ phiếu mới. |
+
+    ```csv
+    ticker,ca_type,ex_date,record_date,election_deadline,subscription_payment_date,payment_or_listing_date,cash_per_share_vnd,cash_in_lieu_per_frac_vnd,ratio_new,ratio_base,subscription_price_vnd
+    <ticker>,STOCK_DIVIDEND,2026-10-26,2026-10-26,,,2026-10-28,,62500,20,100,
+    ```
+  </Accordion>
+</AccordionGroup>
+
+### Cờ cảnh báo
+
+Giá trong lô tạm giữ có thể mang cờ cảnh báo. Cờ không chặn việc ghi nhận; cờ nhắc bạn kiểm tra trước khi ghi nhận.
+
+| Cờ | Xuất hiện khi |
+|---|---|
+| `WARNING_MISSING_PREV_CLOSE` | Không có giá trước đó của mã để so sánh. |
+| `WARNING_ZERO_OR_HALTED_PRICE` | Giá bằng 0 hoặc âm, hoặc không đổi so với giá đóng cửa trước và khối lượng bằng 0. |
+| `WARNING_EXCHANGE_BAND_OUTLIER` | Mức biến động so với giá đóng cửa trước lớn hơn [biên độ giá](/vi/reference/glossary#price-band) của mã. |
+| `WARNING_DIRTY_PRICE_MISMATCH` | Với trái phiếu, giá bẩn không khớp với giá sạch cộng lãi cộng dồn. |
+
+## Giao dịch và dòng tiền chứng chỉ quỹ
+
+<AccordionGroup>
+  <Accordion title="Lệnh khớp từ công ty chứng khoán (Broker Executed Trades CSV)">
+    Xác nhận lệnh khớp của công ty chứng khoán, nhập sau giờ giao dịch. Mỗi dòng được ghép với một lệnh đã duyệt và hạch toán vào quỹ ghi ở `fund_code`.
+
+    | Cột | Bắt buộc | Mô tả |
+    |---|---|---|
+    | `broker_trade_ref` | Có | Mã tham chiếu giao dịch duy nhất của công ty chứng khoán (`DUPLICATE_BROKER_TRADE_REF`). |
+    | `fund_code` | Có | Quỹ sở hữu giao dịch. |
+    | `trade_date` | Có | Phải bằng ngày đang mở của quỹ (`TRADE_DATE_NOT_OPEN`). |
+    | `settlement_date` | Có | Không được trước ngày giao dịch. Cổ phiếu không được thanh toán ngay trong ngày giao dịch. |
+    | `ticker` | Có | Mã chứng khoán. |
+    | `side` | Có | `BUY` hoặc `SELL`. |
+    | `exec_qty` | Có | Khối lượng khớp. |
+    | `exec_price_vnd` | Có | Giá khớp. |
+    | `broker_fee_vnd` | Có | Phí môi giới, số nguyên VND, không âm. |
+    | `tax_vnd` | Có | Thuế, số nguyên VND, không âm. |
+    | `parent_order_id` | Không | Mã lệnh trong X-Invest để ghép. |
+    | `client_order_ref` | Không | Mã tham chiếu lệnh của bạn, dùng khi `parent_order_id` để trống. |
+    | `accrued_interest_vnd` | Không | Lãi cộng dồn cho giao dịch trái phiếu. |
+    | `broker_code` | Không | Mã công ty chứng khoán. |
+
+    Lệnh được ghép phải cùng quỹ, mã, chiều mua bán và ngày giao dịch, và đang ở trạng thái `APPROVED` hoặc `PARTIALLY_FILLED`. Lệnh khớp vượt khối lượng còn lại bị từ chối (`OVERFILL`).
+
+    ```csv
+    broker_trade_ref,parent_order_id,client_order_ref,fund_code,trade_date,settlement_date,ticker,side,exec_qty,exec_price_vnd,accrued_interest_vnd,broker_fee_vnd,tax_vnd,broker_code
+    BRK-DAY1-01,,ORD-DAY1-01,XVN-BAL,2026-10-22,2026-10-26,<ticker>,BUY,50000,130000,0,9750000,0,<broker>
+    ```
+  </Accordion>
+  <Accordion title="Dòng tiền chứng chỉ quỹ tổng hợp (Aggregate Fund Flows CSV)">
+    Tổng phát hành và mua lại chứng chỉ quỹ của quỹ đang chọn, theo từng ngày giao dịch chứng chỉ quỹ. Tải lên khi ngày của quỹ đang chọn đang mở; dòng thuộc quỹ khác bị từ chối (`FUND_CODE_MISMATCH`).
+
+    | Cột | Mô tả |
+    |---|---|
+    | `flow_ref` | Mã tham chiếu duy nhất (`DUPLICATE_FLOW_REF`). Với rổ ETF, lặp lại cùng mã trên mỗi dòng thành phần. |
+    | `fund_code` | Phải là quỹ đang chọn trên màn hình. |
+    | `dealing_date` | Ngày nhà đầu tư giao dịch chứng chỉ quỹ. Phải trước ngày định giá. |
+    | `valuation_date` | Không bắt buộc. Phải là ngày đang mở của quỹ. |
+    | `settlement_date` | Ngày tiền hoặc rổ chứng khoán được thanh toán. |
+    | `flow_type` | `OEF_SUB`, `OEF_RED`, `ETF_CREATE` hoặc `ETF_REDEEM`. |
+    | `gross_cash_vnd` | Tổng tiền của dòng tiền quỹ mở. |
+    | `cash_component_vnd` | Phần tiền trong rổ ETF. |
+    | `units_delta` | Số chứng chỉ quỹ phát hành hoặc hủy. Phải lớn hơn 0. |
+    | `applied_navps` | Phải bằng NAVPS đã khóa của ngày giao dịch chứng chỉ quỹ (`FORWARD_NAVPS_MISMATCH`). |
+    | `component_ticker`, `component_qty`, `component_cost_vnd` | Mỗi dòng một mã thành phần của rổ, với dòng tiền ETF. |
+
+    Với dòng tiền quỹ mở, `units_delta` phải bằng `gross_cash_vnd ÷ applied_navps`, sai số tối đa 0,0001 chứng chỉ quỹ (`UNIT_MISMATCH`).
+
+    ```csv
+    flow_ref,fund_code,dealing_date,settlement_date,flow_type,gross_cash_vnd,cash_component_vnd,units_delta,applied_navps,component_ticker,component_qty,component_cost_vnd
+    FLOW-DAY1-BAL-SUB-01,XVN-BAL,2026-10-21,2026-10-22,OEF_SUB,5000000000,,500000.0000,10000.00,,,
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Khởi tạo quỹ
+
+<AccordionGroup>
+  <Accordion title="Số dư đầu kỳ (Cut-Over CSV File)">
+    Đưa một quỹ đang hoạt động vào X-Invest với vị thế, tiền, phải thu, phải trả và số chứng chỉ quỹ tại ngày chuyển đổi, lấy từ Ngân hàng giám sát / lưu ký. Mỗi khoản một dòng; cột `record_type` cho biết dòng đó là gì. Mọi dòng phải thuộc quỹ đang chọn và có chung một `as_of_date`.
+
+    | `record_type` | Nội dung | Các cột chính |
+    |---|---|---|
+    | `POSITION` | Một vị thế chứng khoán. | `ticker`, `tradable_qty`, `pending_ca_qty`, `avg_unit_cost_vnd`, `total_cost_vnd`, `market_value_vnd` |
+    | `TERM_DEPOSIT` | Một khoản tiền gửi. | `ticker`, `bank_issuer_code`, `annual_rate_pct`, `start_date`, `maturity_date`, `early_penalty_rate_pct`, `market_value_vnd` (gốc), `accrued_amount_vnd` |
+    | `CASH` | Tiền đã thanh toán. | `settled_cash_vnd` |
+    | `UNSETTLED_TRADE_REC`, `UNSETTLED_TRADE_PAY` | Giao dịch chưa thanh toán tại ngày chuyển đổi. | `trade_date`, `settlement_date`, `broker_trade_ref`, `ticker`, `exec_qty`, `exec_price_vnd`, `fee_vnd`, `tax_vnd`, `receivable_or_payable_vnd` |
+    | `FEE_PAYABLE` | Phí trích trước chưa trả. | `fee_type`, `receivable_or_payable_vnd` |
+    | `DIVIDEND_COUPON_REC` | Cổ tức hoặc coupon phải thu. | `ticker`, `receivable_or_payable_vnd` |
+    | `CA_PENDING` | Sự kiện quyền đã qua ngày không hưởng quyền nhưng chưa hoàn tất. | `ticker`, `ca_type`, `ex_date`, `record_date`, `ratio_new`, `ratio_base`, `pending_ca_qty`, `receivable_or_payable_vnd` |
+    | `SUMMARY` | Số tổng chính thức của ngân hàng. Đúng một dòng. | `outstanding_units`, `custodian_official_gav_vnd`, `custodian_official_liabilities_vnd`, `custodian_official_nav_vnd`, `custodian_official_navps` |
+
+    X-Invest kiểm tra file cân khớp trước khi chấp nhận:
+
+    - GAV trừ nợ phải trả ở dòng `SUMMARY` bằng NAV chính thức (`SUMMARY_PARITY_ERROR`).
+    - Tổng các dòng bằng GAV và nợ phải trả ở dòng `SUMMARY` (`GAV_TIE_OUT_FAILED`, `LIABILITIES_TIE_OUT_FAILED`).
+    - NAV chia số chứng chỉ quỹ bằng NAVPS chính thức (`NAVPS_TIE_OUT_FAILED`).
+    - Mỗi sự kiện quyền chờ xử lý khớp đúng một sự kiện quyền đã ghi nhận (`CUTOVER_CA_NOT_FOUND`).
+
+    File có 38 cột; để trống các cột mà loại dòng đó không dùng. Sao chép dòng tiêu đề từ `backend/samples/day0_onboarding/`.
+
+    ```csv
+    record_type,fund_code,as_of_date,...,settled_cash_vnd,...,outstanding_units,custodian_official_gav_vnd,custodian_official_liabilities_vnd,custodian_official_nav_vnd,custodian_official_navps
+    CASH,XVN-BAL,2026-10-21,...,10000000000,...,,,,,
+    SUMMARY,XVN-BAL,2026-10-21,...,,...,25000000.0000,250000000000,0,250000000000,10000.00
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Chỉ số tham chiếu
+
+<AccordionGroup>
+  <Accordion title="Tỷ trọng chỉ số tham chiếu (Upload Benchmark Weights CSV)">
+    Tỷ trọng mục tiêu của từng mã thành phần trong chỉ số, áp dụng từ một ngày hiệu lực. Mọi dòng phải có chung `effective_date` (`MIXED_EFFECTIVE_DATES`) và mã của chỉ số đang chọn (`BENCHMARK_MISMATCH`).
+
+    | Cột | Mô tả |
+    |---|---|
+    | `benchmark_code` | Mã chỉ số đang chọn trên màn hình. |
+    | `effective_date` | Ngày tỷ trọng bắt đầu áp dụng. |
+    | `ticker` | Mã thành phần. |
+    | `target_weight_pct` | Tỷ trọng tính bằng phần trăm, lớn hơn 0 và không quá 100. |
+
+    ```csv
+    benchmark_code,effective_date,ticker,target_weight_pct
+    VN30,2026-10-21,<ticker>,3.3333
+    ```
+  </Accordion>
+  <Accordion title="Giá trị chỉ số tham chiếu (Upload Benchmark Index Values CSV)">
+    Giá trị chỉ số tổng lợi nhuận hằng ngày, dùng để so sánh lợi suất quỹ với chỉ số trong báo cáo. Dòng thuộc chỉ số khác bị bỏ qua; phải có ít nhất một dòng khớp (`NO_MATCHING_BENCHMARK_ROWS`).
+
+    | Cột | Mô tả |
+    |---|---|
+    | `benchmark_code` | Mã chỉ số. |
+    | `price_date` | Ngày của giá trị chỉ số. |
+    | `total_return_index` | Giá trị chỉ số, lớn hơn 0. |
+
+    ```csv
+    benchmark_code,price_date,total_return_index
+    VN30,2026-10-21,1500.0000
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Phí
+
+<AccordionGroup>
+  <Accordion title="Hóa đơn phí (Custodian Fee Invoice CSV)">
+    Hóa đơn phí hằng tháng của quỹ, được so với số X-Invest đã trích trước. Các dòng tải lên được tạm giữ; sau đó Ops gửi thành quyết toán phí để người duyệt phê duyệt. Không thể tải cùng một file hai lần cho một quỹ (`DUPLICATE_FILE`).
+
+    | Cột | Mô tả |
+    |---|---|
+    | `fund_code` | Quỹ được lập hóa đơn. |
+    | `billing_month` | Ngày đầu tiên của tháng tính phí, ví dụ `2026-10-01`. |
+    | `fee_type` | `MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT` hoặc `OTHER`. |
+    | `invoice_amount_vnd` | Số tiền trên hóa đơn. |
+    | `invoice_ref` | Số hóa đơn. |
+    | `due_date` | Hạn thanh toán. |
+
+    ```csv
+    fund_code,billing_month,fee_type,invoice_amount_vnd,invoice_ref,due_date
+    XVN-BAL,2026-10-01,MANAGEMENT,48355168,INV-2026-10-BAL,2026-10-28
+    ```
+  </Accordion>
+</AccordionGroup>
+
+## Sao kê ngân hàng lưu ký
+
+Sao kê cuối ngày của Ngân hàng giám sát / lưu ký, nhập trên **Custodian Reconciliation** sau khi Shadow NAV trong ngày đã được tính nháp. Chọn **Statement Stage** (**Final Statement** hoặc **Preliminary Statement**) trước khi nhập. Xem [Đối chiếu với Ngân hàng lưu ký](/vi/guide/custodian-reconciliation).
+
+<Tabs>
+  <Tab title="CSV chuẩn">
+    Bố cục chuẩn của X-Invest. Mỗi khoản một dòng; cột `section` cho biết dòng thuộc phần nào của sao kê.
+
+    | Cột | Mô tả |
+    |---|---|
+    | `valuation_date` | Ngày sao kê. Phải khớp với ngày đang đối chiếu. |
+    | `fund_code` | Phải khớp với quỹ. |
+    | `section` | `HOLDING`, `CASH`, `FEE_ACCRUAL` hoặc `NAV_SUMMARY`. |
+    | `item_code` | Mã chứng khoán với `HOLDING`; nhóm tiền với `CASH`; loại phí với `FEE_ACCRUAL`; chỉ tiêu với `NAV_SUMMARY`. |
+    | `qty` | Khối lượng nắm giữ. |
+    | `unit_price_vnd` | Đơn giá. |
+    | `market_value_vnd` | Giá trị thị trường của mã, hoặc số tiền. |
+    | `accrued_amount_vnd` | Lãi cộng dồn của mã, hoặc phí trích trước. |
+    | `metric_value` | Giá trị của chỉ tiêu `NAV_SUMMARY`. |
+
+    | Phần | Giá trị `item_code` |
+    |---|---|
+    | `CASH` | `SETTLED_CASH`, `UNSETTLED_SELL_REC`, `UNSETTLED_PAY`, `SUB_REC`, `RED_PAY`, `DIVIDEND_COUPON_REC` |
+    | `FEE_ACCRUAL` | `MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT`, `OTHER` |
+    | `NAV_SUMMARY` | `GAV_VND`, `TOTAL_LIABILITIES_VND`, `NAV_VND`, `OUTSTANDING_UNITS`, `NAVPS` |
+
+    ```csv
+    valuation_date,fund_code,section,item_code,qty,unit_price_vnd,market_value_vnd,accrued_amount_vnd,metric_value
+    2026-10-28,XVN-BAL,HOLDING,<ticker>,220000,130000,28600000000,0,
+    2026-10-28,XVN-BAL,CASH,SETTLED_CASH,,,5832563455,,
+    2026-10-28,XVN-BAL,FEE_ACCRUAL,MANAGEMENT,,,,8082035,
+    2026-10-28,XVN-BAL,NAV_SUMMARY,NAVPS,,,,,10000.83
+    ```
+  </Tab>
+  <Tab title="File Excel của ngân hàng">
+    Mỗi ngân hàng trình bày sao kê Excel theo cách riêng. Để nhập nguyên file `.xlsx` của ngân hàng, X-Invest cần một **cấu hình ánh xạ sao kê** (custodian mapping profile) đã được duyệt cho ngân hàng đó, thiết lập trên **Fund Setup & Securities**, tab **Benchmarks & Profiles**. Cấu hình cho biết sheet nào chứa phần nào, dòng nào là tiêu đề, cột nào ứng với trường nào, và ngân hàng đặt tên các khoản ra sao.
+
+    Sao kê mẫu 5 ngày có bốn sheet: **NAV Summary**, **Portfolio Holdings**, **Cash Balance** và **Expenses & Fees**.
+
+    Sao kê `.xlsx` không có cấu hình đã duyệt bị từ chối (`PROFILE_REQUIRED`, `PROFILE_NOT_APPROVED`).
+  </Tab>
+</Tabs>
+
+### Kiểm tra trước sao kê
+
+Dùng **Validate File (Pre-Check)** để kiểm tra sao kê mà chưa nhập. X-Invest báo kết quả ở ba mức: **Reject** chặn việc nhập, **Warn** và **Info** cho phép tiếp tục.
+
+| Kiểm tra | Mức | Kết quả |
+|---|---|---|
+| Định danh (Identity) | Reject | Sao kê trộn nhiều ngày hoặc nhiều quỹ, sai ngày hoặc sai quỹ, hoặc không có dòng nào. |
+| Số học (Arithmetic) | Reject | Khối lượng × đơn giá của một mã chênh hơn 1 VND so với giá trị thị trường. |
+| Tham chiếu (Reference) | Reject | Một dòng `HOLDING` thiếu mã. |
+| Tham chiếu (Reference) | Warn | Mã của một dòng không phải mã đang hoạt động trong danh mục chứng khoán. |
+| Thay đổi cấu trúc (Structural drift) | Reject | Tên sheet, tiêu đề cột hoặc chỉ tiêu NAV thay đổi so với sao kê trước của ngân hàng. |
+| Thay đổi cấu trúc (Structural drift) | Info | Danh sách mã, nhóm tiền, loại phí hoặc số dòng thay đổi so với sao kê trước. |
+
+Nếu ngân hàng chủ động đổi bố cục, hãy xác nhận thay đổi bằng **Acknowledge Format Drift** trước khi nhập.

@@ -1,0 +1,92 @@
+---
+title: "Roles, permissions and four-eyes approval"
+description: "The four X-Invest roles, what each one can do on every screen, and how the maker-checker rule stops anyone from approving their own work."
+sidebarTitle: "Roles and approvals"
+icon: "users"
+keywords: ["roles", "RBAC", "maker-checker", "four-eyes", "FOUR_EYES_VIOLATION", "PORTFOLIO_MANAGER", "FUND_OPERATIONS", "COMPLIANCE_CHECKER", "ADMIN"]
+---
+
+Every X-Invest account has exactly one role, and the role decides which screens you see and which buttons work. Most changes follow a maker-checker pattern: one person (the maker) submits a request, and a different person with the `COMPLIANCE_CHECKER` role (the checker) approves or rejects it. This page lists what each role can do and which actions need a second person.
+
+## The four roles
+
+| Role | Short name used in these docs | Screen you land on after sign-in |
+| --- | --- | --- |
+| `PORTFOLIO_MANAGER` | PM | **Portfolio & Orders** (`/portfolio`) |
+| `FUND_OPERATIONS` | Ops | **Daily Valuation** (`/daily-nav`) |
+| `COMPLIANCE_CHECKER` | Checker | **Custodian Reconciliation** (`/reconciliation`) |
+| `ADMIN` | Admin | **Governance & Admin** (`/governance`) |
+
+PM, Ops and Checker can open all seven screens and read everything on them. Admin can open only the governance screen. If you open a screen your role cannot use, X-Invest sends you back to your landing screen. If you call an action your role cannot perform, the request fails with the code `FORBIDDEN`.
+
+## What each role can do
+
+<Tabs>
+  <Tab title="Portfolio manager">
+    - **Portfolio & Orders:** run the pre-trade compliance check, preview an ETF rebalance basket, submit orders, cancel your orders, and export approved orders to a file for the broker.
+    - Ask for a compliance override when a check returns a soft warning (`WARN`).
+    - Book a manual (OTC) trade and request the reversal of a trade. Ops can do these too.
+    - Elect on a corporate action such as a rights issue (exercise or lapse). Ops can do this too.
+    - Request or release a block on pledged or restricted shares. Ops can do this too.
+  </Tab>
+  <Tab title="Fund operations">
+    - **Fund Setup & Securities:** create and edit funds, fee schedules, securities, issuers, related-party groups and benchmarks; upload benchmark weights and index values; maintain compliance rules, block lists and custodian file profiles; submit a new fund's opening balances (cut-over file or IPO seed).
+    - **Market Data & Imports:** upload or fetch prices, bond valuations and corporate actions, then commit or reject each staged batch; import broker executed trades and fund flows; place, roll over or terminate term deposits; remit cash and settle corporate actions.
+    - **Daily Valuation:** open the valuation day, add flows, request price overrides, request reversals, submit prior-period adjustments, stage broker or operating fee refunds, draft the Shadow NAV, and revert a drafted day to `OPEN`.
+    - **Custodian Reconciliation:** validate and import the custodian statement, write resolution notes on breaks, export the break list.
+    - **Governance & Reports:** upload the monthly fee invoice, submit fee settlements, request a period lock, download reports.
+  </Tab>
+  <Tab title="Compliance checker">
+    - Approve or reject every request the maker roles submit (see the table below).
+    - **Lock the valuation day** after the custodian reconciliation is ready. This is the only way a day becomes `LOCKED`.
+    - View the user list on the governance screen.
+    - The checker cannot create orders, imports or valuations.
+  </Tab>
+  <Tab title="Admin">
+    - Create user accounts, activate or deactivate them, and reset a user's authenticator (TOTP).
+    - Edit the trading calendar (business days and holidays).
+    - Read the audit trail.
+    - Admin has no access to funds, orders, valuations or reconciliation.
+  </Tab>
+</Tabs>
+
+## Actions that need a second person
+
+Each item below stays pending until a `COMPLIANCE_CHECKER` approves it. The checker must be a different person from the one who submitted it.
+
+| What is submitted | Submitted by | Approved or rejected by |
+| --- | --- | --- |
+| Fund onboarding (opening balances) | Ops | Checker |
+| Fee schedule | Ops | Checker |
+| Compliance rule, block list entry, removal from a block list | Ops | Checker |
+| Custodian file profile | Ops | Checker |
+| Order | PM | Checker |
+| Compliance override for a `WARN` result | PM | Checker |
+| Manual (OTC) trade, trade reversal | PM or Ops | Checker |
+| Term deposit placement, early termination | Ops | Checker |
+| Corporate action election | PM or Ops | Checker |
+| Price override, back-office reversal, prior-period adjustment | Ops | Checker |
+| Security block and its release | PM or Ops | Checker |
+| Broker or operating fee refund | Ops | Checker |
+| Monthly fee settlement | Ops | Checker |
+| Accounting period lock | Ops | Checker |
+| Valuation day lock | Ops drafts the NAV and imports the statement | Checker locks |
+
+<Note>
+X-Invest checks for pending items before it lets Ops draft the Shadow NAV. Ask the checker to clear the queue first. See [The daily cycle](/en/guide/daily-cycle).
+</Note>
+
+## The four-eyes rule
+
+The four-eyes rule (also called maker-checker) means two different people touch every controlled change. X-Invest enforces it in two places:
+
+1. **In the application.** If the approver is the same user as the maker, the action fails with `FOUR_EYES_VIOLATION`. The message names the rule, for example "checker cannot approve own order" or "approver must differ from creator".
+2. **In the database.** Locked Shadow NAV snapshots and reconciled reconciliation runs carry a constraint that the approver differs from the creator, so the rule holds even outside the screens.
+
+Locking a valuation day has a stricter version: the checker who locks must differ from both the person who drafted the Shadow NAV and the person who imported the custodian statement.
+
+If you see `FOUR_EYES_VIOLATION`, sign in as a different user with the `COMPLIANCE_CHECKER` role. See [Troubleshooting](/en/guide/troubleshooting).
+
+## Audit trail
+
+X-Invest records each controlled action (who, what, when, before and after) in an audit trail that cannot be edited. All four roles can read it on **Governance & Reports**. See [Governance and reports](/en/guide/governance-and-reports).

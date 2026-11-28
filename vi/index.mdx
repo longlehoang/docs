@@ -1,0 +1,72 @@
+---
+title: "X-Invest: sổ đầu tư nội bộ và Shadow NAV cho quỹ"
+description: "X-Invest theo dõi vị thế, tiền, lệnh và Shadow NAV hằng ngày cho quỹ mở và quỹ ETF tại Việt Nam, rồi đối chiếu NAV đó với sao kê của ngân hàng lưu ký."
+sidebarTitle: "Giới thiệu"
+icon: "house"
+keywords: ["X-Invest", "IBOR", "Shadow NAV", "vận hành quỹ", "đối chiếu lưu ký", "quỹ mở", "ETF", "Việt Nam"]
+---
+
+X-Invest là hệ thống đầu tư nội bộ của một công ty quản lý quỹ tại Việt Nam. Hệ thống lưu sổ sách riêng của công ty về danh mục và tiền của từng quỹ, hỗ trợ chuyên viên quản lý danh mục khi đặt lệnh, tính giá trị quỹ vào mỗi ngày làm việc, và đối chiếu từng dòng giá trị đó với sao kê của ngân hàng lưu ký. Mọi số tiền đều tính bằng đồng Việt Nam (VND). Hệ thống hỗ trợ quỹ mở (OEF) và quỹ hoán đổi danh mục (ETF) đầu tư vào cổ phiếu niêm yết trên HOSE, HNX và UPCOM, trái phiếu, tiền gửi có kỳ hạn tại ngân hàng và tiền mặt.
+
+## X-Invest làm gì
+
+- **Lưu sổ đầu tư (IBOR).** IBOR (Investment Book of Record) là sổ riêng, luôn cập nhật của công ty quản lý quỹ, ghi lại mỗi quỹ đang sở hữu và đang nợ những gì: vị thế, tiền, khoản phải thu và phải trả. X-Invest ghi mọi giao dịch, lệnh mua hoặc bán chứng chỉ quỹ, sự kiện quyền, khoản trích trước lãi và bút toán điều chỉnh thành một bút toán mới, nên bạn có thể dựng lại bất kỳ ngày nào trong quá khứ.
+- **Hỗ trợ bộ phận đầu tư (front office).** Chuyên viên quản lý danh mục xem vị thế và tiền có thể giải ngân, kiểm tra tuân thủ Thông tư 98/2020/TT-BTC của UBCKNN trước khi đặt lệnh, và gửi lệnh đi duyệt.
+- **Tính Shadow NAV hằng ngày.** Giá trị tài sản ròng (NAV) là giá trị của quỹ sau khi trừ nợ phải trả. X-Invest tự tính một bản riêng, gọi là Shadow NAV, để công ty kiểm tra lại con số chính thức.
+- **Đối chiếu với ngân hàng lưu ký.** Bộ phận vận hành quỹ nhập sao kê cuối ngày của ngân hàng lưu ký. X-Invest so sánh tiền, danh mục, phí trích trước, NAV và NAV trên một đơn vị quỹ (NAVPS), rồi liệt kê từng chênh lệch, gọi là sai lệch (break).
+- **Áp dụng kiểm soát 4 mắt.** Người tạo một bản ghi không bao giờ được tự duyệt bản ghi đó. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals).
+
+Nếu gặp thuật ngữ mới, hãy tra trong [Bảng thuật ngữ](/vi/reference/glossary).
+
+## X-Invest không làm gì
+
+<Info>
+X-Invest là góc nhìn nội bộ của công ty quản lý quỹ. Hệ thống không thay thế sổ sách chính thức do các bên khác lưu giữ.
+</Info>
+
+- **Ngân hàng giám sát / lưu ký** giữ sổ kế toán chính thức của quỹ và xác nhận NAV chính thức. X-Invest chỉ kiểm tra lại con số đó.
+- **VSDC và đại lý chuyển nhượng** giữ sổ đăng ký nhà đầu tư sở hữu chứng chỉ quỹ. X-Invest chỉ nhận tổng số lệnh mua và bán chứng chỉ quỹ theo ngày.
+- **Công ty chứng khoán và sở giao dịch** thực hiện lệnh. X-Invest xuất các lệnh đã duyệt và sau đó nhập lại các giao dịch đã khớp.
+
+## Ai dùng X-Invest
+
+| Vai trò | Người dùng điển hình | Công việc chính trong X-Invest |
+| --- | --- | --- |
+| `PORTFOLIO_MANAGER` | Chuyên viên quản lý danh mục | Xem danh mục và tiền, kiểm tra tuân thủ, đặt lệnh |
+| `FUND_OPERATIONS` | Nhân viên vận hành quỹ | Thiết lập quỹ, nhập dữ liệu thị trường và các file, chạy định giá hằng ngày, nhập sao kê lưu ký |
+| `COMPLIANCE_CHECKER` | Người kiểm soát độc lập | Duyệt hoặc từ chối những gì hai vai trò kia gửi lên, và khóa từng ngày định giá |
+| `ADMIN` | Quản trị hệ thống | Chỉ quản lý tài khoản người dùng và lịch giao dịch |
+
+## Bảy màn hình
+
+Sau khi đăng nhập, thanh điều hướng hiện các màn hình dưới đây. Người dùng có vai trò `ADMIN` chỉ thấy **Governance & Admin**.
+
+| Màn hình | Địa chỉ | Bạn làm gì ở đó |
+| --- | --- | --- |
+| **DMR Summary** | `/dmr` | Xem báo cáo quản trị hằng ngày cho mọi quỹ và các cảnh báo. Xem [Báo cáo DMR](/vi/guide/dmr-summary). |
+| **Fund Setup & Securities** | `/onboarding` | Khởi tạo quỹ, quản lý quỹ, biểu phí, chứng khoán, tổ chức phát hành, chỉ số tham chiếu và cấu hình file lưu ký. Xem [Thiết lập quỹ](/vi/guide/onboarding). |
+| **Portfolio & Orders** | `/portfolio` | Xem tiền và vị thế, kiểm tra tuân thủ, gửi và duyệt lệnh. Xem [Danh mục và lệnh](/vi/guide/portfolio-and-rebalance). |
+| **Market Data & Imports** | `/ingestion` | Nhập giá, định giá trái phiếu, sự kiện quyền, giao dịch đã khớp và dòng tiền chứng chỉ quỹ. Xem [Dữ liệu thị trường và nhập file](/vi/guide/ingestion). |
+| **Daily Valuation** | `/daily-nav` | Mở ngày định giá, xem khoản trích trước, tính nháp Shadow NAV. Xem [Shadow NAV hằng ngày](/vi/guide/daily-shadow-nav). |
+| **Custodian Reconciliation** | `/reconciliation` | Nhập sao kê lưu ký, xử lý sai lệch, duyệt và khóa ngày. Xem [Đối chiếu lưu ký](/vi/guide/custodian-reconciliation). |
+| **Governance & Reports** | `/governance` | Quyết toán phí tháng, khóa kỳ kế toán, tải báo cáo, xem nhật ký kiểm toán, quản lý người dùng. Xem [Quản trị và báo cáo](/vi/guide/governance-and-reports). |
+
+## Bắt đầu từ đâu
+
+<Columns cols={2}>
+  <Card title="Chu trình hằng ngày" icon="refresh-cw" href="/vi/guide/daily-cycle">
+    Theo một quỹ qua một ngày định giá, từ lúc mở ngày đến lúc khóa ngày.
+  </Card>
+  <Card title="Báo cáo DMR và cảnh báo" icon="layout-dashboard" href="/vi/guide/dmr-summary">
+    Hiểu từng cột và từng cảnh báo trên báo cáo quản trị hằng ngày.
+  </Card>
+  <Card title="Bảng thuật ngữ" icon="book-open" href="/vi/reference/glossary">
+    Giải thích dễ hiểu về NAV, GAV, IBOR, sai lệch và các thuật ngữ khác.
+  </Card>
+  <Card title="Kịch bản thực hành 5 ngày" icon="list-checks" href="/vi/guide/five-day-scenario">
+    Thực hành toàn bộ quy trình với bộ file mẫu có sẵn.
+  </Card>
+  <Card title="Kiến trúc" icon="blocks" href="/vi/engineering/architecture">
+    Dành cho đội kỹ thuật: hệ thống được xây dựng như thế nào.
+  </Card>
+</Columns>

@@ -28,13 +28,18 @@
             "groups": [
               {
                 "group": "Get started",
-                "pages": []
+                "pages": [
+                  "en/index",
+                  "en/get-started/roles-and-approvals",
+                  "en/get-started/sign-in"
+                ]
               },
               {
                 "group": "Daily work",
                 "pages": [
                   "en/guide/onboarding",
-                  "en/guide/portfolio-and-rebalance"
+                  "en/guide/portfolio-and-rebalance",
+                  "en/guide/ingestion"
                 ]
               },
               {
@@ -76,13 +81,18 @@
             "groups": [
               {
                 "group": "Bắt đầu",
-                "pages": []
+                "pages": [
+                  "vi/index",
+                  "vi/get-started/roles-and-approvals",
+                  "vi/get-started/sign-in"
+                ]
               },
               {
                 "group": "Công việc hằng ngày",
                 "pages": [
                   "vi/guide/onboarding",
-                  "vi/guide/portfolio-and-rebalance"
+                  "vi/guide/portfolio-and-rebalance",
+                  "vi/guide/ingestion"
                 ]
               },
               {

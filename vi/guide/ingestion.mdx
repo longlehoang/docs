@@ -1,0 +1,154 @@
+---
+title: "Nạp giá, sự kiện quyền, giao dịch khớp và dòng tiền quỹ"
+description: "Nạp và xác nhận giá cuối ngày, định giá trái phiếu và sự kiện quyền, nhập giao dịch khớp và dòng tiền CCQ, quản lý tiền gửi có kỳ hạn và bầu chọn quyền mua."
+sidebarTitle: "Dữ liệu thị trường"
+keywords: ["nạp dữ liệu", "import", "giá cổ phiếu", "định giá trái phiếu", "sự kiện quyền", "giao dịch khớp", "dòng tiền quỹ", "staging", "tiền gửi có kỳ hạn", "quyền mua"]
+icon: "upload"
+---
+
+Màn hình **Market Data & Imports** (địa chỉ `/ingestion`) là nơi vận hành quỹ đưa dữ liệu bên ngoài vào X-Invest: giá cuối ngày, định giá trái phiếu, sự kiện quyền (corporate action, CA), giao dịch khớp từ công ty chứng khoán, và tổng phát hành / mua lại chứng chỉ quỹ (CCQ) trong ngày. Dữ liệu thị trường đi qua bước chờ (staging) trước, để bạn kiểm tra từng dòng trước khi nó ảnh hưởng đến định giá quỹ. Màn hình này cũng quản lý tiền gửi có kỳ hạn và bầu chọn quyền mua.
+
+## Ai dùng màn hình này
+
+| Vai trò | Được làm gì ở đây |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Tải lên và lấy dữ liệu thị trường, xác nhận (commit) hoặc từ chối batch chờ, nhập giao dịch và dòng tiền, đặt và quản lý tiền gửi, nộp tiền và tất toán sự kiện quyền. |
+| `PORTFOLIO_MANAGER` | Xem dữ liệu. Bầu chọn `EXERCISE` hoặc `LAPSE` cho quyền mua. |
+| `COMPLIANCE_CHECKER` | Duyệt đặt tiền gửi, tất toán trước hạn và bầu chọn quyền mua. |
+| `ADMIN` | Không có quyền truy cập. |
+
+Người duyệt tiền gửi hoặc bầu chọn phải khác người đã gửi yêu cầu ([kiểm soát 4 mắt](/vi/get-started/roles-and-approvals)).
+
+## Bố cục màn hình
+
+Thẻ trên cùng có tiêu đề **Market Data & Operations Ingestion**, kèm mã quỹ và ngày. Thẻ có bốn ô đánh số:
+
+| Ô | Đầu vào |
+| :--- | :--- |
+| **1. EOD Equity Prices** | **Equity Prices CSV** với **Upload Prices**, hoặc danh sách mã với **Fetch Prices**. |
+| **2. EOD Bond Valuations** | **Bond Valuations CSV** với **Upload Bonds**, và **Export Held Bonds**. |
+| **3. Corporate Actions** | **Corporate Actions CSV** với **Upload CAs**, hoặc khoảng ngày với **Fetch CAs**. |
+| **4. Broker Trades & Aggregate Fund Flows** | **Broker Executed Trades CSV** với **Import Trades**, và **Aggregate Fund Flows CSV** với **Import Flows**. |
+
+Bên dưới là **Import Batches & Staging Verification**, **Term Deposits**, **Fund Corporate Actions & Elections** và **Trading Calendar Preview**.
+
+Cấu trúc cột của từng file có ở [Định dạng file nhập](/vi/reference/import-files).
+
+## Nạp dữ liệu thị trường: chờ, kiểm tra, xác nhận
+
+Giá, định giá trái phiếu và sự kiện quyền không bao giờ đi thẳng vào sổ. Mỗi lần tải lên hoặc lấy dữ liệu tạo một **batch** ở trạng thái `STAGED`.
+
+<Steps>
+  <Step title="Tải lên hoặc lấy dữ liệu">
+    Với vai trò `FUND_OPERATIONS`, tải file CSV vào ô tương ứng. Với giá cổ phiếu, bạn có thể nhập danh sách mã (ví dụ `VNM,FPT,HPG`) và nhấn **Fetch Prices** để lấy giá ngày đang chọn từ nhà cung cấp dữ liệu thị trường đã cấu hình. Với sự kiện quyền, chọn từ ngày và đến ngày rồi nhấn **Fetch CAs**.
+  </Step>
+  <Step title="Tìm batch">
+    Batch hiện trong **Import Batches & Staging Verification** với **Created At**, **Type**, **Source**, **Filename** và **Status** `STAGED`. Thông báo phía trên bảng cho biết số dòng đã đọc và số dòng bị gắn cờ.
+  </Step>
+  <Step title="Kiểm tra các dòng">
+    Nhấn **Inspect** để xem từng dòng và cờ cảnh báo.
+  </Step>
+  <Step title="Xác nhận hoặc từ chối">
+    Nhấn **Commit** để ghi dữ liệu vào X-Invest, hoặc **Reject** để bỏ. Trạng thái chuyển sang `COMMITTED` hoặc `REJECTED`.
+  </Step>
+</Steps>
+
+Cờ cảnh báo không chặn việc xác nhận. Chúng chỉ ra các dòng nên xem lại:
+
+| Cờ | X-Invest nhận thấy |
+| :--- | :--- |
+| `WARNING_ZERO_OR_HALTED_PRICE` | Giá bằng 0, hoặc không đổi so với giá đóng cửa hôm trước và khối lượng bằng 0, có thể là mã không giao dịch. |
+| `WARNING_EXCHANGE_BAND_OUTLIER` | Giá thay đổi vượt biên độ giá trong ngày của mã so với giá đóng cửa hôm trước. |
+| `WARNING_MISSING_PREV_CLOSE` | Không có giá đóng cửa hôm trước để so sánh. |
+| `WARNING_DIRTY_PRICE_MISMATCH` | Với trái phiếu, giá có lãi (dirty) không bằng giá sạch (clean) cộng lãi dồn tích. |
+
+<Note>
+Không thể ghi đè giá của một ngày đã qua khi không còn quỹ nào nắm giữ mã đó đang mở ngày ấy. X-Invest từ chối với `MARKET_PRICE_LOCKED`.
+</Note>
+
+### Xuất định giá trái phiếu đang nắm giữ
+
+Tại **Export Held-Bond Valuations by Custodian**, chọn Ngân hàng lưu ký, định dạng (**XLSX** hoặc **CSV**), tick **Selected Fund Only** nếu cần, rồi nhấn **Export Held Bonds**. Bạn nhận danh sách trái phiếu đang nắm giữ tại ngày đang chọn, để gửi Ngân hàng lưu ký hoặc nguồn định giá.
+
+## Nhập giao dịch khớp
+
+Công ty chứng khoán gửi file giao dịch khớp sau khi thị trường đóng cửa.
+
+<Steps>
+  <Step title="Tải file lên">
+    Ở ô 4, chọn file tại **Broker Executed Trades CSV** và nhấn **Import Trades**.
+  </Step>
+  <Step title="Kiểm tra kết quả">
+    X-Invest ghi từng dòng vào quỹ theo `fund_code` của dòng đó, gắn với lệnh gốc đã duyệt theo `client_order_ref`, và chuyển lệnh sang `PARTIALLY_FILLED` hoặc `EXECUTED`. Cổ phiếu thanh toán T+2 theo lịch giao dịch.
+  </Step>
+</Steps>
+
+Các lý do từ chối thường gặp: `ORDER_NOT_APPROVED` (lệnh gốc chưa được duyệt), `ORDER_NOT_FOUND` (không có lệnh với mã tham chiếu đó), `DUPLICATE_BROKER_TRADE_REF` (giao dịch đã được nhập), `INVALID_SETTLEMENT_DATE` (cổ phiếu có ngày thanh toán bằng hoặc trước ngày giao dịch).
+
+## Nhập dòng tiền quỹ
+
+Dòng tiền quỹ là tổng phát hành và mua lại CCQ của nhà đầu tư trong ngày.
+
+<Steps>
+  <Step title="Chọn quỹ">
+    File dòng tiền được ghi vào quỹ đang chọn trên thanh điều khiển, hiển thị ở nhãn **Aggregate Fund Flows CSV** kèm mã quỹ.
+  </Step>
+  <Step title="Tải lên">
+    Nhấn **Import Flows**. Mỗi dòng có loại dòng tiền: `OEF_SUB` hoặc `OEF_RED` cho quỹ mở, `ETF_CREATE` hoặc `ETF_REDEEM` cho quỹ ETF.
+  </Step>
+</Steps>
+
+X-Invest kiểm tra từng dòng tiền thuộc ngày định giá đang mở (nếu không báo `FLOW_DATE_NOT_OPEN`) và số CCQ nhân NAVPS áp dụng khớp với số tiền (nếu không báo `UNIT_MISMATCH`). Giao dịch hoán đổi ETF phải có rổ cổ phiếu kèm theo (`BASKET_REQUIRED`). Bạn cũng có thể thêm từng dòng tiền bằng tay ở [Daily Valuation](/vi/guide/daily-shadow-nav).
+
+## Tiền gửi có kỳ hạn
+
+Bảng **Term Deposits** liệt kê **Ticker**, **Bank**, **Principal (VND)**, **Rate %**, **Term**, **Accrued Int (VND)**, **Status** và **Actions**.
+
+<Steps>
+  <Step title="Đặt tiền gửi">
+    Với vai trò `FUND_OPERATIONS`, điền **TD Ticker**, **Bank Issuer**, **Principal (VND)**, **Rate (%)**, **Start Date**, **Maturity** và nếu có **Early Penalty (%)**. Nhấn **Place Term Deposit**. Khoản gửi được kiểm tra với quy tắc tuân thủ và chờ ở `PENDING_PLACEMENT`.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác nhấn **Approve** hoặc **Reject**. Khoản gửi mới được duyệt chuyển sang `ACTIVE`.
+  </Step>
+  <Step title="Gia hạn hoặc tất toán trước hạn">
+    Với khoản `ACTIVE`, nhấn **Rollover...**, nhập **New Rate %**, chọn có **Capitalize Interest** (nhập lãi vào gốc) hay không, rồi nhấn **Confirm Rollover**. Gia hạn chờ ở `APPROVED_SCHEDULED` và chạy vào ngày đáo hạn. Để rút trước hạn, nhấn **Early Term**. Khoản gửi chuyển sang `PENDING_TERMINATION` cho đến khi Checker nhấn **Approve Early Term**.
+  </Step>
+</Steps>
+
+Các khoản đến hạn được tất toán tự động khi vận hành quỹ mở ngày định giá đó.
+
+## Sự kiện quyền và bầu chọn quyền mua
+
+**Fund Corporate Actions & Elections** hiển thị từng sự kiện quyền của quỹ với **Ticker**, **Type**, **Ex Date**, **Pay / List Date**, **Ex Status**, **Settled**, **Election** và **Actions**. Các loại gồm `CASH_DIVIDEND`, `STOCK_DIVIDEND`, `BONUS_ISSUE` và `RIGHTS_ISSUE`.
+
+Cách mỗi sự kiện được xử lý:
+
+1. **Vào ngày giao dịch không hưởng quyền (ex-date).** Khi vận hành quỹ mở ngày định giá bằng hoặc sau ex-date, X-Invest xử lý sự kiện. Cổ tức tiền mặt trở thành khoản phải thu. Cổ phiếu mới từ cổ tức bằng cổ phiếu hoặc cổ phiếu thưởng vào **Pending CA**: được tính vào giá trị quỹ nhưng chưa bán được.
+2. **Vào ngày thanh toán hoặc ngày niêm yết.** Vận hành quỹ nhấn **Settle CA**. Cổ tức được thu thành tiền, hoặc cổ phiếu chờ về chuyển thành có thể giao dịch.
+
+Quyền mua cần quyết định trước:
+
+<Steps>
+  <Step title="Bầu chọn">
+    Với vai trò `PORTFOLIO_MANAGER` hoặc `FUND_OPERATIONS`, chọn `EXERCISE` hoặc `LAPSE`, nhập số cổ phiếu và nhấn **Elect**. Bầu chọn `EXERCISE` được kiểm tra với quy tắc tuân thủ.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác nhấn **Approve Election**.
+  </Step>
+  <Step title="Nộp tiền và nhận cổ phiếu">
+    Đến ngày nộp tiền, vận hành quỹ nhấn **Remit Cash**. Khi cổ phiếu mới về, nhấn **Settle CA**.
+  </Step>
+</Steps>
+
+Nộp tiền và tất toán chỉ thực hiện được khi đang có ngày định giá mở.
+
+## Xem trước lịch giao dịch
+
+**Trading Calendar Preview** hiển thị từng **Date**, có phải **Business Day** hay không, và tên **Holiday**. X-Invest dùng lịch này cho ngày thanh toán và số ngày trích trước. Chỉ `ADMIN` được sửa lịch, ở [Governance & Reports](/vi/guide/governance-and-reports).
+
+## Trang liên quan
+
+- [Định dạng file nhập](/vi/reference/import-files) cho cột của từng file.
+- [Daily Valuation](/vi/guide/daily-shadow-nav) để mở ngày và tính nháp NAV sau khi nạp dữ liệu.
+- [Thuật ngữ](/vi/reference/glossary) cho ex-date, T+2 và các thuật ngữ khác.

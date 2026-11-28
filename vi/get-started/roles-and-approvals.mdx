@@ -1,0 +1,92 @@
+---
+title: "Vai trò, quyền hạn và phê duyệt 4 mắt"
+description: "Bốn vai trò trong X-Invest, quyền của từng vai trò trên mỗi màn hình, và cách nguyên tắc maker-checker ngăn một người tự duyệt việc của chính mình."
+sidebarTitle: "Vai trò và phê duyệt"
+icon: "users"
+keywords: ["vai trò", "phân quyền", "RBAC", "maker-checker", "kiểm soát 4 mắt", "FOUR_EYES_VIOLATION", "PORTFOLIO_MANAGER", "FUND_OPERATIONS", "COMPLIANCE_CHECKER", "ADMIN"]
+---
+
+Mỗi tài khoản X-Invest có đúng một vai trò, và vai trò quyết định bạn thấy màn hình nào và nút nào hoạt động. Phần lớn thay đổi đi theo mô hình maker-checker: một người (người tạo, maker) gửi yêu cầu, và một người khác có vai trò `COMPLIANCE_CHECKER` (người duyệt, checker) duyệt hoặc từ chối. Trang này liệt kê quyền của từng vai trò và những thao tác cần người thứ hai.
+
+## Bốn vai trò
+
+| Vai trò | Tên ngắn dùng trong tài liệu | Màn hình mở ra sau khi đăng nhập |
+| --- | --- | --- |
+| `PORTFOLIO_MANAGER` | PM | **Portfolio & Orders** (`/portfolio`) |
+| `FUND_OPERATIONS` | Ops | **Daily Valuation** (`/daily-nav`) |
+| `COMPLIANCE_CHECKER` | Checker | **Custodian Reconciliation** (`/reconciliation`) |
+| `ADMIN` | Admin | **Governance & Admin** (`/governance`) |
+
+PM, Ops và Checker mở được cả bảy màn hình và xem được mọi thứ trên đó. Admin chỉ mở được màn hình quản trị. Nếu bạn mở một màn hình mà vai trò của bạn không được dùng, X-Invest đưa bạn về màn hình mặc định của bạn. Nếu bạn gọi một thao tác mà vai trò của bạn không được làm, yêu cầu thất bại với mã `FORBIDDEN`.
+
+## Quyền của từng vai trò
+
+<Tabs>
+  <Tab title="Quản lý danh mục">
+    - **Portfolio & Orders:** chạy kiểm tra tuân thủ trước giao dịch, xem trước rổ tái cơ cấu ETF, gửi lệnh, hủy lệnh của mình, và xuất các lệnh đã duyệt ra file gửi công ty chứng khoán.
+    - Đề xuất nới cảnh báo tuân thủ (override) khi kết quả kiểm tra là cảnh báo mềm (`WARN`).
+    - Nhập giao dịch thủ công (OTC) và yêu cầu đảo một giao dịch. Ops cũng làm được việc này.
+    - Bầu chọn cho sự kiện quyền như quyền mua (thực hiện hoặc bỏ quyền). Ops cũng làm được việc này.
+    - Yêu cầu phong tỏa hoặc giải tỏa cổ phiếu đang cầm cố hoặc bị hạn chế. Ops cũng làm được việc này.
+  </Tab>
+  <Tab title="Vận hành quỹ">
+    - **Fund Setup & Securities:** tạo và sửa quỹ, biểu phí, chứng khoán, tổ chức phát hành, nhóm công ty liên quan và chỉ số tham chiếu; tải tỷ trọng và giá trị chỉ số; quản lý quy tắc tuân thủ, danh sách chặn và cấu hình file lưu ký; gửi số dư đầu kỳ của quỹ mới (file cut-over hoặc IPO seed).
+    - **Market Data & Imports:** tải lên hoặc lấy giá, định giá trái phiếu và sự kiện quyền, rồi xác nhận (commit) hoặc từ chối từng lô đang chờ; nhập giao dịch khớp từ công ty chứng khoán và dòng tiền chứng chỉ quỹ; đặt, gia hạn hoặc tất toán tiền gửi có kỳ hạn; nộp tiền và tất toán sự kiện quyền.
+    - **Daily Valuation:** mở ngày định giá, thêm dòng tiền, đề xuất sửa giá, đề xuất đảo bút toán, gửi điều chỉnh kỳ trước, ghi nhận hoàn phí môi giới hoặc phí hoạt động, tính nháp Shadow NAV, và đưa một ngày đã tính nháp về lại `OPEN`.
+    - **Custodian Reconciliation:** kiểm tra và nhập sao kê lưu ký, ghi chú giải trình cho sai lệch, xuất danh sách sai lệch.
+    - **Governance & Reports:** tải hóa đơn phí tháng, gửi quyết toán phí, đề xuất khóa kỳ kế toán, tải báo cáo.
+  </Tab>
+  <Tab title="Kiểm soát tuân thủ">
+    - Duyệt hoặc từ chối mọi yêu cầu do các vai trò maker gửi lên (xem bảng bên dưới).
+    - **Khóa ngày định giá** khi đối chiếu lưu ký đã sẵn sàng. Đây là cách duy nhất để một ngày chuyển sang `LOCKED`.
+    - Xem danh sách người dùng trên màn hình quản trị.
+    - Checker không tạo được lệnh, file nhập hay định giá.
+  </Tab>
+  <Tab title="Quản trị">
+    - Tạo tài khoản người dùng, kích hoạt hoặc khóa tài khoản, và đặt lại ứng dụng xác thực (TOTP) của một người dùng.
+    - Sửa lịch giao dịch (ngày làm việc và ngày nghỉ lễ).
+    - Xem nhật ký kiểm toán.
+    - Admin không có quyền với quỹ, lệnh, định giá hay đối chiếu.
+  </Tab>
+</Tabs>
+
+## Những thao tác cần người thứ hai
+
+Mỗi mục dưới đây ở trạng thái chờ cho đến khi một `COMPLIANCE_CHECKER` duyệt. Checker phải là người khác với người đã gửi.
+
+| Nội dung gửi lên | Người gửi | Người duyệt hoặc từ chối |
+| --- | --- | --- |
+| Khởi tạo quỹ (số dư đầu kỳ) | Ops | Checker |
+| Biểu phí | Ops | Checker |
+| Quy tắc tuân thủ, mục trong danh sách chặn, gỡ khỏi danh sách chặn | Ops | Checker |
+| Cấu hình file lưu ký | Ops | Checker |
+| Lệnh | PM | Checker |
+| Nới cảnh báo tuân thủ cho kết quả `WARN` | PM | Checker |
+| Giao dịch thủ công (OTC), đảo giao dịch | PM hoặc Ops | Checker |
+| Đặt tiền gửi có kỳ hạn, tất toán trước hạn | Ops | Checker |
+| Bầu chọn sự kiện quyền | PM hoặc Ops | Checker |
+| Sửa giá, đảo bút toán back-office, điều chỉnh kỳ trước | Ops | Checker |
+| Phong tỏa cổ phiếu và giải tỏa | PM hoặc Ops | Checker |
+| Hoàn phí môi giới hoặc phí hoạt động | Ops | Checker |
+| Quyết toán phí tháng | Ops | Checker |
+| Khóa kỳ kế toán | Ops | Checker |
+| Khóa ngày định giá | Ops tính nháp NAV và nhập sao kê | Checker khóa |
+
+<Note>
+X-Invest kiểm tra các mục đang chờ duyệt trước khi cho Ops tính nháp Shadow NAV. Hãy nhờ checker xử lý hết hàng chờ trước. Xem [Chu trình hằng ngày](/vi/guide/daily-cycle).
+</Note>
+
+## Nguyên tắc kiểm soát 4 mắt
+
+Nguyên tắc kiểm soát 4 mắt (còn gọi là maker-checker) nghĩa là mỗi thay đổi có kiểm soát phải qua tay hai người khác nhau. X-Invest áp dụng nguyên tắc này ở hai nơi:
+
+1. **Trong ứng dụng.** Nếu người duyệt trùng với người tạo, thao tác thất bại với mã `FOUR_EYES_VIOLATION`. Thông báo nêu rõ quy tắc, ví dụ "checker cannot approve own order" hoặc "approver must differ from creator".
+2. **Trong cơ sở dữ liệu.** Snapshot Shadow NAV đã khóa và phiên đối chiếu đã hoàn tất có ràng buộc buộc người duyệt khác người tạo, nên quy tắc vẫn giữ nguyên ngay cả ngoài các màn hình.
+
+Khóa ngày định giá có phiên bản chặt hơn: checker khóa ngày phải khác cả người tính nháp Shadow NAV lẫn người nhập sao kê lưu ký.
+
+Nếu thấy `FOUR_EYES_VIOLATION`, hãy đăng nhập bằng một người dùng khác có vai trò `COMPLIANCE_CHECKER`. Xem [Xử lý sự cố](/vi/guide/troubleshooting).
+
+## Nhật ký kiểm toán
+
+X-Invest ghi lại từng thao tác có kiểm soát (ai, làm gì, khi nào, trước và sau) vào nhật ký kiểm toán không thể sửa. Cả bốn vai trò đều xem được trên **Governance & Reports**. Xem [Quản trị và báo cáo](/vi/guide/governance-and-reports).

@@ -1,0 +1,154 @@
+---
+title: "Import prices, corporate actions, trades and fund flows"
+description: "Stage and commit end-of-day prices, bond valuations and corporate actions, import broker trades and fund flows, and manage term deposits and rights elections."
+sidebarTitle: "Market data and imports"
+keywords: ["ingestion", "import", "equity prices", "bond valuations", "corporate actions", "broker trades", "fund flows", "staging", "term deposit", "rights issue"]
+icon: "upload"
+---
+
+The **Market Data & Imports** screen (address `/ingestion`) is where fund operations bring outside data into X-Invest: end-of-day prices, bond valuations, corporate actions, the broker's executed trades and the day's subscriptions and redemptions. Market data goes through a staging step first, so you can inspect every row before it changes the fund's valuation. The same screen also manages term deposits and rights issue elections.
+
+## Who uses this screen
+
+| Role | What they can do here |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Upload and fetch market data, commit or reject staged batches, import trades and flows, place and manage term deposits, remit and settle corporate actions. |
+| `PORTFOLIO_MANAGER` | View data. Elect `EXERCISE` or `LAPSE` on a rights issue. |
+| `COMPLIANCE_CHECKER` | Approve term deposit placements and early terminations, and rights elections. |
+| `ADMIN` | No access. |
+
+The checker who approves a term deposit or an election must differ from the person who submitted it ([four-eyes rule](/en/get-started/roles-and-approvals)).
+
+## Screen layout
+
+The top card is titled **Market Data & Operations Ingestion**, followed by the fund code and date. It has four numbered boxes:
+
+| Box | Inputs |
+| :--- | :--- |
+| **1. EOD Equity Prices** | **Equity Prices CSV** with **Upload Prices**, or a ticker list with **Fetch Prices**. |
+| **2. EOD Bond Valuations** | **Bond Valuations CSV** with **Upload Bonds**, and **Export Held Bonds**. |
+| **3. Corporate Actions** | **Corporate Actions CSV** with **Upload CAs**, or a date range with **Fetch CAs**. |
+| **4. Broker Trades & Aggregate Fund Flows** | **Broker Executed Trades CSV** with **Import Trades**, and **Aggregate Fund Flows CSV** with **Import Flows**. |
+
+Below it are **Import Batches & Staging Verification**, **Term Deposits**, **Fund Corporate Actions & Elections** and **Trading Calendar Preview**.
+
+The column layout of every file is in [Import file formats](/en/reference/import-files).
+
+## Load market data: stage, inspect, commit
+
+Prices, bond valuations and corporate actions never go straight into the books. Each upload or fetch creates an **import batch** with status `STAGED`.
+
+<Steps>
+  <Step title="Upload or fetch">
+    As `FUND_OPERATIONS`, upload the CSV in the matching box. For equity prices you can instead type tickers (for example `VNM,FPT,HPG`) and click **Fetch Prices** to pull them from the configured market data provider for the selected date. For corporate actions, pick a from and to date and click **Fetch CAs**.
+  </Step>
+  <Step title="Find the batch">
+    The batch appears in **Import Batches & Staging Verification** with **Created At**, **Type**, **Source**, **Filename** and **Status** `STAGED`. The message above the table shows how many rows were read and how many were flagged.
+  </Step>
+  <Step title="Inspect the rows">
+    Click **Inspect** to see each row and its warning flags.
+  </Step>
+  <Step title="Commit or reject">
+    Click **Commit** to write the data into X-Invest, or **Reject** to discard it. The status changes to `COMMITTED` or `REJECTED`.
+  </Step>
+</Steps>
+
+Warning flags do not block a commit. They point at rows worth a second look:
+
+| Flag | What X-Invest noticed |
+| :--- | :--- |
+| `WARNING_ZERO_OR_HALTED_PRICE` | The price is zero, or it is unchanged from the previous close with zero volume, which can mean the stock did not trade. |
+| `WARNING_EXCHANGE_BAND_OUTLIER` | The price moved more than the security's daily price limit from the previous close. |
+| `WARNING_MISSING_PREV_CLOSE` | There is no previous close to compare against. |
+| `WARNING_DIRTY_PRICE_MISMATCH` | For a bond, the dirty price does not equal clean price plus accrued interest. |
+
+<Note>
+A price for a past date cannot be overwritten once no fund that holds the security still has that day open. X-Invest refuses with `MARKET_PRICE_LOCKED`.
+</Note>
+
+### Export held-bond valuations
+
+Under **Export Held-Bond Valuations by Custodian**, pick a custodian, a format (**XLSX** or **CSV**) and optionally tick **Selected Fund Only**, then click **Export Held Bonds**. You get the bonds held on the selected date, for sending to the custodian or a pricing source.
+
+## Import broker trades
+
+The broker sends a file of executed trades after the market closes.
+
+<Steps>
+  <Step title="Upload the file">
+    In box 4, choose the file under **Broker Executed Trades CSV** and click **Import Trades**.
+  </Step>
+  <Step title="Check the result">
+    X-Invest books each row to the fund named in its `fund_code`, matches it to its approved parent order by `client_order_ref`, and moves the order to `PARTIALLY_FILLED` or `EXECUTED`. Equities settle on T+2 according to the trading calendar.
+  </Step>
+</Steps>
+
+Common refusals: `ORDER_NOT_APPROVED` (the parent order is not approved), `ORDER_NOT_FOUND` (no order with that reference), `DUPLICATE_BROKER_TRADE_REF` (the trade was already imported), `INVALID_SETTLEMENT_DATE` (an equity settling on the trade date or before it).
+
+## Import fund flows
+
+Fund flows are the day's subscriptions and redemptions from investors, in total for the fund.
+
+<Steps>
+  <Step title="Select the fund">
+    The flows file goes to the fund selected in the top bar, shown in the label **Aggregate Fund Flows CSV** followed by its code.
+  </Step>
+  <Step title="Upload">
+    Click **Import Flows**. Each row has a flow type: `OEF_SUB` or `OEF_RED` for an open-end fund, `ETF_CREATE` or `ETF_REDEEM` for an ETF.
+  </Step>
+</Steps>
+
+X-Invest checks that each flow is for the open valuation day (`FLOW_DATE_NOT_OPEN` otherwise) and that units times the applied NAV per unit matches the cash (`UNIT_MISMATCH` otherwise). An ETF creation or redemption must include its basket of shares (`BASKET_REQUIRED`). You can also add a single flow by hand on [Daily Valuation](/en/guide/daily-shadow-nav).
+
+## Term deposits
+
+The **Term Deposits** table lists **Ticker**, **Bank**, **Principal (VND)**, **Rate %**, **Term**, **Accrued Int (VND)**, **Status** and **Actions**.
+
+<Steps>
+  <Step title="Place a deposit">
+    As `FUND_OPERATIONS`, fill in **TD Ticker**, **Bank Issuer**, **Principal (VND)**, **Rate (%)**, **Start Date**, **Maturity** and optionally **Early Penalty (%)**. Click **Place Term Deposit**. It is checked against the compliance rules and waits as `PENDING_PLACEMENT`.
+  </Step>
+  <Step title="Approve">
+    A different `COMPLIANCE_CHECKER` clicks **Approve** or **Reject**. An approved new deposit becomes `ACTIVE`.
+  </Step>
+  <Step title="Roll over or end early">
+    On an `ACTIVE` deposit, click **Rollover...**, set **New Rate %**, choose whether to **Capitalize Interest**, and click **Confirm Rollover**. The rollover waits as `APPROVED_SCHEDULED` and runs on the maturity date. To withdraw early, click **Early Term**. The deposit moves to `PENDING_TERMINATION` until a checker clicks **Approve Early Term**.
+  </Step>
+</Steps>
+
+Deposits that reach maturity are settled automatically when fund operations open that valuation day.
+
+## Corporate actions and rights elections
+
+**Fund Corporate Actions & Elections** shows each corporate action for the fund with **Ticker**, **Type**, **Ex Date**, **Pay / List Date**, **Ex Status**, **Settled**, **Election** and **Actions**. Types are `CASH_DIVIDEND`, `STOCK_DIVIDEND`, `BONUS_ISSUE` and `RIGHTS_ISSUE`.
+
+What happens to each action:
+
+1. **On the ex-date.** When fund operations open the valuation day that is on or after the ex-date, X-Invest processes the action. A cash dividend becomes a receivable. New shares from a stock dividend or bonus issue go into **Pending CA**: they count in the fund's value but cannot be sold yet.
+2. **On the pay or listing date.** Fund operations click **Settle CA**. The dividend is collected as cash, or the pending shares become tradable.
+
+A rights issue needs a decision first:
+
+<Steps>
+  <Step title="Elect">
+    As `PORTFOLIO_MANAGER` or `FUND_OPERATIONS`, choose `EXERCISE` or `LAPSE`, enter the number of shares and click **Elect**. An `EXERCISE` election is checked against the compliance rules.
+  </Step>
+  <Step title="Approve">
+    A different `COMPLIANCE_CHECKER` clicks **Approve Election**.
+  </Step>
+  <Step title="Pay and receive">
+    On the payment date, fund operations click **Remit Cash**. When the new shares arrive, they click **Settle CA**.
+  </Step>
+</Steps>
+
+Remit and settle work only while a valuation day is open.
+
+## Trading calendar preview
+
+**Trading Calendar Preview** shows each **Date**, whether it is a **Business Day**, and the **Holiday** name. X-Invest uses this calendar for settlement dates and accrual days. Only `ADMIN` can change it, on [Governance & Reports](/en/guide/governance-and-reports).
+
+## Related pages
+
+- [Import file formats](/en/reference/import-files) for every file's columns.
+- [Daily Valuation](/en/guide/daily-shadow-nav) for opening the day and drafting NAV after imports.
+- [Glossary](/en/reference/glossary) for ex-date, T+2 and other terms.

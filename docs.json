@@ -1,8 +1,8 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "sequoia",
-  "name": "Knowledge base",
-  "description": "Onboarding, employee handbook, HR guides, IT help, company policies, and department runbooks.",
+  "name": "X-Invest",
+  "description": "X-Invest is an internal investment book of record and Shadow NAV platform for Vietnam open-end funds and ETFs, with daily custodian reconciliation.",
   "colors": {
     "primary": "#166E3F",
     "light": "#26BD6C",
@@ -19,134 +19,83 @@
     "options": ["copy", "view", "assistant", "mcp", "add-mcp"]
   },
   "navigation": {
-    "tabs": [
+    "languages": [
       {
-        "tab": "Onboarding",
-        "groups": [
+        "language": "en",
+        "tabs": [
           {
-            "group": "Welcome",
-            "pages": ["index"]
-          },
-          {
-            "group": "Your first days",
-            "pages": [
-              "onboarding/first-day",
-              "onboarding/first-week",
-              "onboarding/meet-the-team"
+            "tab": "User guide",
+            "groups": [
+              {
+                "group": "Get started",
+                "pages": []
+              },
+              {
+                "group": "Daily work",
+                "pages": []
+              },
+              {
+                "group": "Help",
+                "pages": []
+              }
             ]
           },
           {
-            "group": "Tools & access",
-            "pages": [
-              "onboarding/tools/laptop-setup",
-              "onboarding/tools/account-access",
-              "onboarding/tools/vpn-setup"
+            "tab": "Reference",
+            "groups": [
+              {
+                "group": "Lookup tables",
+                "pages": []
+              }
+            ]
+          },
+          {
+            "tab": "Engineering",
+            "groups": [
+              {
+                "group": "Developer guide",
+                "pages": []
+              }
             ]
           }
         ]
       },
       {
-        "tab": "HR & People",
-        "groups": [
+        "language": "vi",
+        "tabs": [
           {
-            "group": "Overview",
-            "pages": ["hr-people/index"]
-          },
-          {
-            "group": "Benefits & time off",
-            "pages": [
-              "hr-people/benefits",
-              "hr-people/time-off"
+            "tab": "Hướng dẫn sử dụng",
+            "groups": [
+              {
+                "group": "Bắt đầu",
+                "pages": []
+              },
+              {
+                "group": "Công việc hằng ngày",
+                "pages": []
+              },
+              {
+                "group": "Hỗ trợ",
+                "pages": []
+              }
             ]
           },
           {
-            "group": "Growth & pay",
-            "pages": [
-              "hr-people/performance-reviews",
-              "hr-people/compensation/index",
-              "hr-people/compensation/salary-bands",
-              "hr-people/compensation/equity-overview"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "IT & Security",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["it-security/index"]
-          },
-          {
-            "group": "Access & devices",
-            "pages": [
-              "it-security/access-requests",
-              "it-security/device-policy"
+            "tab": "Tra cứu",
+            "groups": [
+              {
+                "group": "Bảng tra cứu",
+                "pages": []
+              }
             ]
           },
           {
-            "group": "Security training",
-            "pages": [
-              "it-security/security-training/index",
-              "it-security/security-training/phishing",
-              "it-security/security-training/data-handling"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Policies",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["policies/index"]
-          },
-          {
-            "group": "Conduct & spend",
-            "pages": [
-              "policies/code-of-conduct",
-              "policies/expense-reimbursement",
-              "policies/travel-policy"
-            ]
-          },
-          {
-            "group": "Remote work",
-            "pages": [
-              "policies/remote-work/index",
-              "policies/remote-work/home-office-setup",
-              "policies/remote-work/time-zones"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Engineering",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["engineering/index"]
-          },
-          {
-            "group": "Setup & deployment",
-            "pages": [
-              "engineering/dev-setup",
-              "engineering/deployment"
-            ]
-          },
-          {
-            "group": "Incident response",
-            "pages": [
-              "engineering/incident-response/index",
-              "engineering/incident-response/on-call",
-              "engineering/incident-response/postmortem"
-            ]
-          },
-          {
-            "group": "Architecture",
-            "pages": [
-              "engineering/architecture/index",
-              "engineering/architecture/services-overview",
-              "engineering/architecture/data-models"
+            "tab": "Kỹ thuật",
+            "groups": [
+              {
+                "group": "Hướng dẫn cho lập trình viên",
+                "pages": []
+              }
             ]
           }
         ]

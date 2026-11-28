@@ -1,0 +1,300 @@
+---
+title: "Thuật ngữ quỹ, định giá và kiểm soát"
+description: "Giải thích dễ hiểu các thuật ngữ NAV, GAV, NAVPS, Shadow NAV, IBOR, thanh toán, trích trước, Active Share dùng trong X-Invest, kèm công thức tính."
+sidebarTitle: "Thuật ngữ"
+icon: "book-a"
+keywords: ["thuật ngữ", "NAV", "GAV", "NAVPS", "Shadow NAV", "IBOR", "Active Share", "vòng quay", "trích trước", "đối chiếu"]
+---
+
+X-Invest dùng ngôn ngữ nghiệp vụ quản trị quỹ tại Việt Nam. Trang này giải thích từng thuật ngữ bạn gặp trên màn hình, cảnh báo và báo cáo bằng lời lẽ dễ hiểu, kèm cách X-Invest sử dụng thuật ngữ đó. Khi X-Invest tự tính một giá trị, công thức nêu ở đây chính là công thức hệ thống áp dụng. Mọi số tiền tính bằng đồng Việt Nam (VND). Mỗi mục giữ tên tiếng Anh làm tiêu đề, kèm thuật ngữ tiếng Việt tương ứng.
+
+**Đi tới:** [A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) · [I](#i) · [L](#l) · [M](#m) · [N](#n) · [O](#o) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [V](#v)
+
+## A
+
+### ABOR
+
+**Sổ kế toán chính thức của quỹ** (Accounting Book of Record). Theo quy định Việt Nam, Ngân hàng giám sát / lưu ký giữ sổ này và xác nhận NAV chính thức. X-Invest không giữ ABOR. X-Invest giữ sổ đầu tư riêng (xem [IBOR](#ibor)) và đối chiếu với số liệu của ngân hàng mỗi ngày.
+
+### Accrual
+
+**Trích trước.** Khoản quỹ đã được hưởng hoặc phải trả cho một ngày nhưng chưa thu hoặc chưa chi bằng tiền. Mỗi ngày định giá, X-Invest trích trước hai loại:
+
+- **Lãi** tiền gửi có kỳ hạn và trái phiếu, làm tăng tài sản của quỹ.
+- **Phí** (quản lý, lưu ký, giám sát, quản trị quỹ, kiểm toán và phí khác), làm tăng nợ phải trả cho đến khi thanh toán phí.
+
+Lãi tiền gửi trong ngày bằng `gốc × lãi suất năm % ÷ 100 × N ÷ 365`, làm tròn đến đồng. Phí tính theo tỷ lệ bằng `cơ sở tính phí × tỷ lệ năm (điểm cơ bản) ÷ 10.000 × N ÷ 365`, áp dụng theo từng bậc. `N` là số ngày lịch được trích (xem [Accrual roll policy](#accrual-roll-policy)). Cơ sở tính phí là NAV ngày trước (`PREVIOUS_NAV`) hoặc GAV hiện tại (`CURRENT_GAV`), theo biểu phí của quỹ. Phí cố định theo tháng được phân bổ đều cho các ngày trong tháng.
+
+### Accrual roll policy
+
+**Quy tắc trích trước ngày nghỉ.** Quy tắc xác định ngày làm việc nào gánh phần lãi và phí của cuối tuần, ngày lễ. Mỗi quỹ có một quy tắc:
+
+- `FRIDAY_INCLUSIVE`: ngày làm việc cuối cùng trước kỳ nghỉ gánh các ngày cho tới ngày làm việc kế tiếp. Thứ Sáu trích 3 ngày (Sáu, Bảy, Chủ nhật).
+- `MONDAY_INCLUSIVE`: ngày làm việc đầu tiên sau kỳ nghỉ gánh các ngày kể từ ngày làm việc trước đó. Thứ Hai trích 3 ngày.
+
+Hãy chọn đúng quy tắc mà Ngân hàng giám sát / lưu ký đang dùng, nếu không số trích trước hằng ngày sẽ lệch với sao kê.
+
+### Active Share
+
+**Mức khác biệt so với chỉ số tham chiếu.** Cho biết danh mục cổ phiếu của quỹ khác chỉ số tham chiếu bao nhiêu, từ 0% (giống hệt) tới 100% (không trùng mã nào). Màn hình DMR Summary hiển thị ở cột **Active Share %**.
+
+`Active Share = ½ × (Σ |tỷ trọng quỹ − tỷ trọng chỉ số| trên mọi cổ phiếu + |tỷ trọng tiền của quỹ − tỷ trọng tiền của chỉ số|)`
+
+Tỷ trọng của quỹ là giá trị thị trường từng cổ phiếu chia cho NAV. Tỷ trọng tiền bằng 100% trừ tổng tỷ trọng cổ phiếu, áp dụng cho cả quỹ và chỉ số. X-Invest chỉ hiển thị chỉ số này khi quỹ có chỉ số tham chiếu với tỷ trọng thành phần tại ngày đó.
+
+### Actual/365
+
+**Quy ước tính ngày thực tế/365.** Lãi của một kỳ bằng lãi suất năm nhân số ngày thực tế, chia 365. X-Invest dùng quy ước này cho mọi tiền gửi có kỳ hạn và cho trái phiếu đặt `ACTUAL_365`. Xem [Day count](#day-count).
+
+### AUM
+
+**Tổng tài sản quản lý** (assets under management). Trên DMR Summary, cột **AUM (VND)** hiển thị [GAV](#gav-tav) của quỹ lấy từ snapshot Shadow NAV gần nhất vào hoặc trước ngày báo cáo.
+
+## B
+
+### Benchmark
+
+**Chỉ số tham chiếu.** Chỉ số hoặc danh mục mẫu dùng để so sánh với quỹ, ví dụ VN30. X-Invest lưu tỷ trọng mục tiêu của các mã thành phần theo ngày hiệu lực và giá trị chỉ số tổng lợi nhuận. Chỉ số tham chiếu dùng để tính [Active Share](#active-share), kiểm tra [độ lệch](#drift) của ETF và tái cân bằng danh mục.
+
+### Board lot
+
+**Lô chẵn.** Đơn vị giao dịch tối thiểu trên sàn. Cổ phiếu trong dữ liệu mẫu giao dịch theo lô 100 cổ phiếu. X-Invest từ chối lệnh có khối lượng không chia hết cho lô của mã đó (`INVALID_LOT_SIZE`), và màn hình xem trước tái cân bằng làm tròn xuống theo lô chẵn.
+
+### Break
+
+**Sai lệch đối chiếu.** Một dòng mà số của X-Invest khác với sao kê của Ngân hàng giám sát / lưu ký. Mỗi sai lệch có nhóm (`PRICE_BREAK`, `QUANTITY_BREAK`, `ACCRUAL_FEE_BREAK`, `CASH_BREAK` hoặc `NAVPS_BREAK`), cả hai giá trị, chênh lệch và cờ cho biết chênh lệch có nằm trong [dung sai](#tolerance) hay không. Sai lệch vượt dung sai được coi là chưa xử lý cho tới khi có người ghi chú giải trình hoặc một sao kê đã sửa thay thế phiên đối chiếu. Xem [Trạng thái](/vi/reference/statuses).
+
+## C
+
+### Clean price and dirty price
+
+**Giá sạch và giá bẩn.** Với trái phiếu, **giá sạch** không gồm lãi cộng dồn kể từ kỳ trả lãi gần nhất. **Giá bẩn** bằng giá sạch cộng lãi cộng dồn đó. X-Invest định giá trái phiếu nắm giữ bằng `giá trị thị trường theo giá sạch + lãi cộng dồn`, cả hai làm tròn đến đồng.
+
+### Corporate action
+
+**Sự kiện quyền (CA).** Sự kiện do tổ chức phát hành quyết định, làm thay đổi tài sản cổ đông nắm giữ hoặc nhận được. X-Invest hỗ trợ bốn loại:
+
+- `CASH_DIVIDEND`: cổ tức tiền mặt theo mỗi cổ phiếu, ghi nhận phải thu vào [ngày giao dịch không hưởng quyền](#ex-date).
+- `STOCK_DIVIDEND` và `BONUS_ISSUE`: cổ tức bằng cổ phiếu và cổ phiếu thưởng theo tỷ lệ, ghi nhận thành [số lượng chờ về](#pending-ca-quantity-and-tradable-quantity) vào ngày không hưởng quyền. Số cổ phiếu mới bằng `làm tròn xuống(số lượng nắm giữ × ratio_new ÷ ratio_base)`; phần lẻ được trả bằng tiền.
+- `RIGHTS_ISSUE`: quyền mua cổ phiếu mới theo giá phát hành. Quỹ chọn thực hiện hoặc bỏ quyền trước hạn đăng ký.
+
+### Coupon
+
+**Lãi coupon.** Tiền lãi trái phiếu trả định kỳ. Mỗi trái phiếu có lãi suất coupon, tần suất trả (0, 1, 2, 4 hoặc 12 lần một năm) và [quy ước tính ngày](#day-count).
+
+### Creation and redemption units
+
+**Đơn vị tạo lập và mua lại ETF.** Với [ETF](#etf), chứng chỉ quỹ được tạo lập hoặc mua lại để đổi lấy một rổ cổ phiếu thành phần cộng phần tiền, thay vì chỉ bằng tiền. X-Invest ghi nhận các giao dịch này là dòng tiền `ETF_CREATE` và `ETF_REDEEM`.
+
+### Custodian bank
+
+**Ngân hàng giám sát / lưu ký.** Ngân hàng giữ tài sản của quỹ, giữ sổ kế toán chính thức ([ABOR](#abor)) và xác nhận [NAV chính thức](#official-nav). Ngân hàng gửi cho X-Invest sao kê cuối ngày để X-Invest [đối chiếu](#reconciliation).
+
+## D
+
+### Day count
+
+**Quy ước tính ngày.** Quy tắc đếm ngày khi tính lãi. Với trái phiếu, X-Invest hỗ trợ `ACTUAL_365` và `ACTUAL_ACTUAL_ICMA`. Tiền gửi có kỳ hạn luôn dùng Actual/365.
+
+### DMR
+
+**Báo cáo quản trị hằng ngày** (Daily Management Report). Màn hình **DMR Summary** hiển thị cho mọi quỹ đã khởi tạo: AUM, NAV, NAVPS, lợi suất 1 ngày, từ đầu tháng và từ đầu năm, vòng quay danh mục từ đầu tháng, Active Share, 5 mã nắm giữ lớn nhất và các cảnh báo nghiệp vụ. Xem [Mã cảnh báo](/vi/reference/alert-codes).
+
+### Drift
+
+**Độ lệch tỷ trọng.** Mức chênh giữa tỷ trọng thực tế của một mã và tỷ trọng mục tiêu trong chỉ số tham chiếu, tính bằng điểm phần trăm. Trong màn hình xem trước tái cân bằng, độ lệch bằng `giá trị nắm giữ ÷ NAV × 100 − tỷ trọng mục tiêu %`. Quy tắc sau giao dịch `ETF_DRIFT` dùng `giá trị nắm giữ ÷ GAV × 100 − tỷ trọng mục tiêu %` và báo độ lệch tuyệt đối lớn nhất trong các mã thành phần.
+
+## E
+
+### ETF
+
+**Quỹ hoán đổi danh mục.** Quỹ niêm yết trên sàn, chứng chỉ quỹ được tạo lập và mua lại theo rổ (xem [Creation and redemption units](#creation-and-redemption-units)). Trong X-Invest, loại quỹ là `ETF`.
+
+### Ex-date
+
+**Ngày giao dịch không hưởng quyền.** Ngày đầu tiên cổ phiếu giao dịch mà không còn kèm quyền của sự kiện đã công bố. X-Invest xử lý sự kiện quyền cho từng quỹ vào ngày định giá trùng với ngày này, ngay khi mở ngày.
+
+## F
+
+### Fees
+
+**Phí.** Chi phí hoạt động của quỹ, được trích trước hằng ngày thành nợ phải trả. Các loại phí trong X-Invest: `MANAGEMENT` (quản lý), `CUSTODY` (lưu ký), `SUPERVISORY` (giám sát), `FUND_ADMIN` (quản trị quỹ), `AUDIT` (kiểm toán) và `OTHER` (khác). Biểu phí là tỷ lệ năm theo bậc tính bằng điểm cơ bản, hoặc một số tiền cố định mỗi tháng. Cuối tháng, hóa đơn phí được so với số X-Invest đã trích trước và phần chênh hiển thị là chênh lệch (variance).
+
+### Four-eyes rule
+
+**Kiểm soát 4 mắt** (maker-checker: người lập và người duyệt). Một người (người lập) chuẩn bị thay đổi và một người khác (người duyệt) phê duyệt. X-Invest áp dụng quy tắc này ở cả ứng dụng và cơ sở dữ liệu: người tạo bản ghi tự duyệt sẽ bị từ chối với mã `FOUR_EYES_VIOLATION`. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals).
+
+## G
+
+### GAV (TAV)
+
+**Tổng giá trị tài sản** (Gross Asset Value, còn gọi là Total Asset Value): toàn bộ tài sản quỹ sở hữu trước khi trừ nợ.
+
+`GAV = giá trị thị trường danh mục (cổ phiếu; trái phiếu theo giá sạch + lãi cộng dồn) + tiền gửi có kỳ hạn (gốc + lãi dự thu) + tiền đã thanh toán + phải thu bán chưa thanh toán + phải thu cổ tức, coupon + phải thu phát hành chứng chỉ quỹ`
+
+GAV cũng là mẫu số của hầu hết hạn mức tập trung theo Thông tư 98. Xem [Quy tắc tuân thủ](/vi/reference/compliance-rules).
+
+## I
+
+### IBOR
+
+**Sổ đầu tư** (Investment Book of Record): sổ riêng của công ty quản lý quỹ ghi vị thế, giá vốn và tiền. X-Invest là một IBOR. Mọi giao dịch, thanh toán, dòng tiền, sự kiện quyền, trích trước và điều chỉnh đều được ghi thành bút toán mới; không sửa trực tiếp bút toán cũ. Sai sót được sửa bằng bút toán đảo, nên bạn luôn dựng lại được bất kỳ ngày nào trong quá khứ.
+
+### Investable cash
+
+**Tiền có thể giải ngân.** Số tiền người quản lý danh mục còn được dùng cho lệnh mua mới trong ngày.
+
+`Tiền có thể giải ngân = tiền theo ngày giao dịch − phí trích trước phải trả − mức đệm tiền tối thiểu − giá trị lệnh mua đang mở − phải thu bán chưa thanh toán về sau hôm nay`
+
+Khoản cuối không bị trừ nếu quỹ cho phép dùng tiền bán chưa về để mua. Mức đệm tiền tối thiểu được cài đặt theo từng quỹ.
+
+## L
+
+### Lock
+
+**Khóa ngày.** Bước cuối của một ngày định giá. Khi người duyệt tuân thủ phê duyệt và khóa ngày, snapshot Shadow NAV chuyển sang `LOCKED`, phiên đối chiếu chuyển sang `RECONCILED` và ngày chuyển sang `LOCKED`. Sau đó không thể ghi thêm bút toán vào ngày đó hoặc các ngày trước. Sai sót phát hiện sau được hạch toán vào ngày đang mở dưới dạng điều chỉnh kỳ trước (PPA).
+
+## M
+
+### Maker-checker
+
+Xem [Four-eyes rule](#four-eyes-rule).
+
+### Moving weighted-average cost
+
+**Giá vốn bình quân gia quyền di động.** Phương pháp tính giá vốn theo Thông tư 198/2012/TT-BTC. Giá vốn bình quân mỗi cổ phiếu được tính lại sau mỗi lần mua.
+
+- **Mua:** giá vốn lần mua bằng `khối lượng × giá` (làm tròn đến đồng) `+ phí môi giới`. Cộng vào tổng giá vốn, và giá bình quân bằng `tổng giá vốn ÷ tổng khối lượng`.
+- **Bán:** giá vốn của phần đã bán bằng `khối lượng bán × giá bình quân` (hoặc toàn bộ giá vốn còn lại nếu bán hết). Giá bình quân của phần còn giữ không đổi.
+
+### MTD turnover
+
+**Vòng quay danh mục từ đầu tháng.** Tỷ lệ danh mục đã được giao dịch từ đầu tháng, sau khi loại phần giao dịch do nhà đầu tư nộp tiền vào hoặc rút tiền ra. DMR Summary hiển thị ở cột **Turnover MTD %**.
+
+`Turnover MTD % = min(max(0, mua − tiền vào), max(0, bán − tiền ra)) ÷ NAV bình quân ngày × 100`
+
+Mua, bán, tiền vào và tiền ra là tổng từ đầu tháng, không tính bút toán đã đảo. NAV bình quân lấy một snapshot mỗi ngày từ ngày đầu tháng tới ngày báo cáo.
+
+## N
+
+### NAV
+
+**Giá trị tài sản ròng** (Net Asset Value): giá trị của quỹ sau khi trừ nợ.
+
+`NAV = GAV − tổng nợ phải trả`, trong đó nợ phải trả gồm phải trả mua chưa thanh toán, phải trả mua lại chứng chỉ quỹ và phí trích trước.
+
+### NAVPS
+
+**Giá trị tài sản ròng trên một đơn vị chứng chỉ quỹ:** giá của một chứng chỉ quỹ.
+
+`NAVPS = NAV ÷ số chứng chỉ quỹ đang lưu hành`, làm tròn theo số chữ số thập phân của quỹ (2 hoặc 4) với chế độ làm tròn của quỹ (`HALF_UP` hoặc `HALF_EVEN`).
+
+## O
+
+### OEF
+
+**Quỹ mở** (open-end fund). Quỹ phát hành chứng chỉ quỹ mới khi nhà đầu tư mua và mua lại khi nhà đầu tư bán, theo NAVPS của ngày giao dịch chứng chỉ quỹ. Trong X-Invest, loại quỹ là `OEF`.
+
+### Official NAV
+
+**NAV chính thức.** NAV do Ngân hàng giám sát / lưu ký xác nhận, là con số có giá trị pháp lý. [Shadow NAV](#shadow-nav) của X-Invest là phép kiểm tra độc lập cho con số này.
+
+## P
+
+### Par plus accrued fallback
+
+**Định giá theo mệnh giá cộng lãi dự thu.** Cách định giá trái phiếu không có giá thị trường trong ngày: mệnh giá cộng lãi cộng dồn. Trong file định giá trái phiếu, đặt `valuation_method` là `PAR_ACCRUED_FALLBACK`. Nguồn giá của mã đó sẽ hiển thị `PAR_ACCRUED_FALLBACK` thay vì `MARKET_QUOTE`.
+
+### Pending CA quantity and tradable quantity
+
+**Số lượng chờ về do sự kiện quyền và số lượng khả dụng.** X-Invest chia mỗi vị thế thành các nhóm:
+
+- **Tradable (khả dụng)**: cổ phiếu đã về, quỹ bán được ngay hôm nay.
+- **Unsettled buy (mua chờ về)**: cổ phiếu đã mua nhưng chưa thanh toán.
+- **Pending CA (chờ về do sự kiện quyền)**: cổ phiếu mới từ cổ tức bằng cổ phiếu hoặc cổ phiếu thưởng, được tính vào giá trị quỹ từ ngày không hưởng quyền nhưng chưa niêm yết nên chưa bán được.
+
+Lệnh bán vượt số lượng khả dụng bị từ chối với mã `INSUFFICIENT_TRADABLE_SHARES`.
+
+### Price band
+
+**Biên độ giá.** Giới hạn dao động giá trong ngày so với giá đóng cửa hôm trước. Cổ phiếu trong dữ liệu mẫu có biên độ 7%. X-Invest từ chối lệnh giới hạn đặt ngoài biên độ (`PRICE_BAND_VIOLATION`) và gắn cờ cho giá nhập vào có mức biến động vượt biên độ (`WARNING_EXCHANGE_BAND_OUTLIER`).
+
+### Price source
+
+**Nguồn giá.** Nơi lấy giá của một mã, hiển thị ở bảng mã nắm giữ lớn nhất trên DMR và trong định giá: `MARKET_QUOTE` (giá nhập từ thị trường), `FUND_OVERRIDE` (giá sửa đã được duyệt cho quỹ), `PAR_ACCRUED_FALLBACK` (trái phiếu không có giá) hoặc `COST_PROVISIONAL` (không tìm thấy giá, tạm định giá theo giá vốn bình quân cho tới khi có giá).
+
+## R
+
+### Realized and unrealized P&L
+
+**Lãi/lỗ đã thực hiện và chưa thực hiện.** **Lãi/lỗ đã thực hiện** là khoản lãi hoặc lỗ chốt được khi bán: `tiền thu thuần − giá vốn phần đã bán`, trong đó tiền thu thuần bằng `khối lượng × giá − phí môi giới − thuế`. **Lãi/lỗ chưa thực hiện** là phần lãi hoặc lỗ trên cổ phiếu còn nắm giữ: `giá trị thị trường − tổng giá vốn`. Báo cáo hồ sơ kiểm toán (audit pack) liệt kê cả hai cho từng mã.
+
+### Reconciliation
+
+**Đối chiếu.** So sánh hằng ngày Shadow NAV của X-Invest với sao kê cuối ngày của Ngân hàng giám sát / lưu ký, từng dòng một: danh mục, giá, lãi cộng dồn, tiền, phí và tổng NAV. Xem [Đối chiếu với Ngân hàng lưu ký](/vi/guide/custodian-reconciliation).
+
+### Returns
+
+**Lợi suất.** Các cột **1D %**, **MTD %** và **YTD %** trên DMR Summary là lợi suất theo NAVPS:
+
+`Lợi suất % = (NAVPS ngày snapshot ÷ NAVPS tại điểm bắt đầu − 1) × 100`
+
+Điểm bắt đầu là NAVPS đã khóa gần nhất trước kỳ: trước ngày snapshot với 1D, trước ngày đầu tháng với MTD và trước ngày 1 tháng 1 với YTD. Với MTD và YTD, nếu không có ngày đã khóa nào trước kỳ, X-Invest dùng ngày đã khóa sớm nhất trong kỳ. Lợi suất để trống khi không có điểm bắt đầu.
+
+### Rights issue
+
+**Quyền mua cổ phiếu phát hành thêm.** Xem [Corporate action](#corporate-action).
+
+## S
+
+### Settlement
+
+**Thanh toán.** Thời điểm tiền và chứng khoán thực sự được chuyển giao. Cổ phiếu niêm yết tại Việt Nam thanh toán sau hai ngày làm việc kể từ ngày giao dịch (T+2). Trước đó, lệnh bán là khoản phải thu chưa thanh toán và lệnh mua là khoản phải trả chưa thanh toán. X-Invest tự động tất toán các khoản đến hạn khi mở ngày định giá tiếp theo.
+
+### Settled cash, trade-date cash and projected cash
+
+**Tiền đã thanh toán, tiền theo ngày giao dịch và tiền dự phóng.**
+
+- **Settled cash (tiền đã thanh toán)**: tiền thực có trong tài khoản của quỹ. Phải khớp với Ngân hàng lưu ký.
+- **Trade-date cash (tiền theo ngày giao dịch)**: `tiền đã thanh toán + phải thu bán chưa thanh toán + phải thu cổ tức, coupon + phải thu phát hành chứng chỉ quỹ − phải trả mua chưa thanh toán − phải trả mua lại chứng chỉ quỹ`. Coi như mọi giao dịch đã được thanh toán.
+- **Projected T+1 / T+2 (tiền dự phóng)**: tiền đã thanh toán cộng riêng các khoản đến hạn thanh toán trước hoặc vào ngày đó.
+
+### Shadow NAV
+
+**NAV đối chiếu nội bộ.** Phép tính NAV của quỹ cho một ngày định giá do X-Invest tự thực hiện, độc lập với Ngân hàng giám sát / lưu ký, để kiểm tra [NAV chính thức](#official-nav). Người dùng Vận hành quỹ (Fund Operations) tính nháp; bản nháp được đối chiếu với sao kê của ngân hàng rồi người duyệt tuân thủ khóa lại.
+
+### Subscription and redemption
+
+**Phát hành và mua lại chứng chỉ quỹ.** Nhà đầu tư mua chứng chỉ quỹ mới (phát hành, `OEF_SUB`) hoặc bán lại cho quỹ mở (mua lại, `OEF_RED`). X-Invest ghi nhận tổng theo từng ngày giao dịch chứng chỉ quỹ. Chứng chỉ quỹ được định giá theo NAVPS đã khóa của ngày giao dịch (định giá kỳ sau), vì vậy `applied_navps` trong file nhập phải bằng NAVPS đã khóa đó.
+
+## T
+
+### T, T+1, T+2
+
+`T` là ngày định giá hiện tại (ngày giao dịch). `T+1` và `T+2` là ngày làm việc thứ nhất và thứ hai sau đó, theo lịch giao dịch Việt Nam.
+
+### Term deposit
+
+**Tiền gửi có kỳ hạn.** Khoản tiền gửi ngân hàng có kỳ hạn của quỹ. X-Invest định giá bằng gốc cộng lãi dự thu và hỗ trợ đặt mới, gia hạn, đáo hạn và tất toán trước hạn với lãi suất phạt.
+
+### Tolerance
+
+**Dung sai.** Mức chênh lệch lớn nhất giữa X-Invest và Ngân hàng lưu ký được chấp nhận mà không cần điều tra. Mỗi quỹ có ba thiết lập (mặc định trong ngoặc): dung sai NAV theo VND (10.000), dung sai NAV theo điểm cơ bản (0,5) và dung sai NAVPS theo VND (1,00). Dung sai VND và điểm cơ bản áp dụng cho tổng GAV, nợ phải trả và NAV; dung sai VND còn áp dụng cho giá trị thị trường của từng mã và lãi cộng dồn trái phiếu. Khối lượng, đơn giá, số dư tiền và phí trích trước phải khớp tuyệt đối.
+
+### Tracking
+
+**Bám sát chỉ số.** Mức độ quỹ chỉ số đi theo chỉ số tham chiếu. X-Invest đo bằng [độ lệch](#drift): màn hình xem trước tái cân bằng hiển thị độ lệch từng mã, và quy tắc `ETF_DRIFT` gắn cờ khi độ lệch vượt hạn mức của quỹ sau mỗi lần tính nháp.
+
+### Transfer agent
+
+**Đại lý chuyển nhượng.** Tổ chức giữ sổ đăng ký người sở hữu chứng chỉ quỹ. X-Invest không giữ sổ nhà đầu tư; X-Invest chỉ nhận tổng phát hành và mua lại theo từng ngày giao dịch.
+
+## V
+
+### Valuation date
+
+**Ngày định giá.** Ngày làm việc mà phép định giá áp dụng. Mỗi quỹ xử lý lần lượt từng ngày định giá: một ngày phải ở trạng thái `LOCKED` thì mới mở được ngày tiếp theo. Xem [Trạng thái](/vi/reference/statuses).
+
+### VSDC
+
+**Tổng công ty Lưu ký và Bù trừ chứng khoán Việt Nam**, nơi giữ sổ sở hữu chứng khoán. X-Invest không kết nối trực tiếp với VSDC; X-Invest nhận tổng dòng tiền chứng chỉ quỹ dưới dạng file nhập.

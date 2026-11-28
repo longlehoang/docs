@@ -1,0 +1,135 @@
+---
+title: "Chạy X-Invest trên máy bằng Docker Compose"
+description: "Cài công cụ, khởi động X-Invest bằng make up, đăng nhập bằng tài khoản demo, xóa dữ liệu để nạp lại, và sinh lại code sqlc cùng kiểu OpenAPI khi cần."
+sidebarTitle: "Cài đặt cục bộ"
+icon: "laptop"
+keywords: ["cài đặt", "docker compose", "make", "seed", "sqlc", "openapi", "tài khoản demo"]
+---
+
+Bạn có thể chạy toàn bộ X-Invest (PostgreSQL, job seed, API Go và frontend do nginx phục vụ) trên máy của mình bằng hai lệnh `make`. Trang này liệt kê các công cụ cần có, giải thích từng container làm gì, và cách xóa dữ liệu hoặc sinh lại code sau khi bạn sửa SQL hay hợp đồng OpenAPI.
+
+## Yêu cầu
+
+| Công cụ | Phiên bản | Dùng để |
+| --- | --- | --- |
+| Go | 1.26 (theo `backend/go.mod` và Dockerfile của backend) | Build và test backend ngoài Docker |
+| Node.js và npm | 22 (theo Dockerfile của frontend) | Dev server frontend, lint, unit test, Playwright |
+| Docker kèm Docker Compose | Bản gần đây có hỗ trợ `--wait` | Chạy bộ container |
+| `sqlc` | v1.27 trở lên | `make sqlc` |
+| `golangci-lint` | v2 | `make lint` |
+
+<Note>
+README vẫn ghi Go 1.23 trở lên, nhưng `go.mod` khai báo `go 1.26.0`. Hãy dùng 1.26.
+</Note>
+
+## Khởi động hệ thống
+
+<Steps>
+  <Step title="Tạo file .env">
+    ```bash
+    make env
+    ```
+    Lệnh này chép `.env.example` thành `.env` nếu `.env` chưa có. Makefile nạp `.env` và export các biến cho mọi target, nên `make migrate-up`, `make seed` và integration test dùng cùng thiết lập cơ sở dữ liệu với Docker Compose.
+  </Step>
+  <Step title="Build và chạy mọi container">
+    ```bash
+    make up
+    ```
+    Lệnh này chạy `docker compose up -d --build --wait`: build image và chờ đến khi API vượt qua health check.
+  </Step>
+  <Step title="Mở ứng dụng">
+    Vào `http://localhost` và đăng nhập bằng một trong các tài khoản demo bên dưới.
+  </Step>
+</Steps>
+
+### Các thành phần đang chạy
+
+| Service | Image hoặc build | Cổng trên máy bạn | Vai trò |
+| --- | --- | --- | --- |
+| `postgres` | `postgres:16-alpine` | `127.0.0.1:5432` | Cơ sở dữ liệu `xinvest` |
+| `seed` | Image `backend/`, binary `seed` | không có | Chạy migration, nạp dữ liệu demo rồi thoát |
+| `api` | Image `backend/`, binary `server` | không có (lắng nghe `:8080` trong mạng nội bộ) | HTTP API dưới `/api/v1` |
+| `web` | Image `frontend/` (nginx) | `80` | Phục vụ frontend và chuyển `/api/v1/` sang `api:8080` |
+
+API chỉ khởi động sau khi `seed` chạy xong thành công, và `web` chỉ khởi động sau khi API khỏe.
+
+## Tài khoản demo
+
+Job seed tạo bốn tài khoản, mỗi vai trò một tài khoản:
+
+| Email | Vai trò |
+| --- | --- |
+| `pm@xinvest.local` | `PORTFOLIO_MANAGER` |
+| `ops@xinvest.local` | `FUND_OPERATIONS` |
+| `checker@xinvest.local` | `COMPLIANCE_CHECKER` |
+| `admin@xinvest.local` | `ADMIN` |
+
+Mật khẩu dùng trên máy cục bộ nằm trong `README.md` của kho mã. TOTP mặc định tắt cho các tài khoản này. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals) để biết mỗi vai trò làm được gì.
+
+## Chọn bộ dữ liệu demo
+
+`XINVEST_SEED_MODE` quyết định job seed nạp gì:
+
+| Giá trị | Dữ liệu |
+| --- | --- |
+| `realistic` (mặc định) | Lịch sử từ đầu năm 2026 của bốn quỹ `XIEQF`, `XIBAL`, `XIVN30` và `XIBOND` |
+| `fixture` | Bộ nền 5 ngày cố định dùng cho test: `XVN-BAL`, `XVN30-ETF` và `XVN-DEMO-CUTOVER` |
+| `none` | Chỉ chạy migration, không nạp dữ liệu |
+
+Để bắt đầu với bộ nền cho test thay vì dữ liệu thực tế:
+
+```bash
+make reset-db
+XINVEST_SEED_MODE=fixture make up
+```
+
+## Xóa và nạp lại dữ liệu
+
+| Lệnh | Tác dụng |
+| --- | --- |
+| `make down` | Dừng container, giữ volume cơ sở dữ liệu |
+| `make reset-db` | Dừng container và xóa volume (`docker compose down -v`) |
+| `make up-db` | Chỉ khởi động PostgreSQL |
+| `make migrate-up` / `make migrate-down` | Chạy `backend/cmd/migrate` vào `XINVEST_DB_DSN` |
+| `make seed` | Chạy seed ở chế độ mặc định từ shell của bạn |
+| `make seed-fixture` | Chạy seed với `XINVEST_SEED_MODE=fixture` |
+
+Để làm lại từ dữ liệu sạch, chạy `make reset-db` rồi `make up`.
+
+## Làm việc với một phía không cần Docker
+
+Để sửa backend hoặc frontend mà không phải build lại image:
+
+<Tabs>
+  <Tab title="Backend">
+    ```bash
+    make up-db
+    make migrate-up
+    make seed
+    cd backend && go run ./cmd/server
+    ```
+    Chạy các lệnh này từ thư mục gốc của kho mã sau `make env`. Makefile export `.env`, còn `go run` thì không, nên hãy export các biến trong shell (ví dụ `set -a; . ./.env; set +a`) trước dòng cuối. Server lắng nghe ở `SERVER_ADDR` (mặc định `:8080`).
+  </Tab>
+  <Tab title="Frontend">
+    ```bash
+    cd frontend
+    npm install
+    npm run dev
+    ```
+    Dev server của Vite chuyển `/api/v1` sang `http://localhost:8080`, nên hãy khởi động backend trước.
+  </Tab>
+</Tabs>
+
+## Sinh lại code
+
+| Khi bạn sửa | Chạy | Kết quả |
+| --- | --- | --- |
+| SQL trong `backend/db/queries` hoặc một migration | `make sqlc` | Code Go trong `backend/internal/dbgen` |
+| `backend/api/openapi.yaml` | `make openapi` | Kiểu TypeScript trong `frontend/src/api/schema.d.ts` |
+
+Commit các file sinh ra cùng với thay đổi đã tạo ra chúng.
+
+## Bước tiếp theo
+
+- [Kiểm thử](/vi/engineering/testing): các bộ lint, unit, integration và end-to-end.
+- [Kiến trúc](/vi/engineering/architecture): các package backend kết hợp với nhau thế nào.

@@ -1,0 +1,105 @@
+---
+title: "Triển khai X-Invest lên máy chủ UAT"
+description: "Triển khai X-Invest cho UAT bằng file Docker Compose bổ sung: các bí mật bắt buộc, kiểm tra từ chối thiết lập không an toàn, TLS qua Caddy và các image."
+sidebarTitle: "Triển khai"
+icon: "rocket"
+keywords: ["triển khai", "uat", "docker compose", "caddy", "tls", "TOTP_ENC_KEY", "XINVEST_SEED_PASSWORD", "COOKIE_SECURE"]
+---
+
+X-Invest được triển khai cho UAT bằng đúng bốn container bạn chạy trên máy cục bộ, cộng thêm một reverse proxy Caddy đảm nhận TLS. File Compose thứ hai, `docker-compose.uat.yml`, chồng lên `docker-compose.yml` và bỏ mọi bí mật mặc định công khai. Trang này giải thích file bổ sung đó thay đổi gì, những biến môi trường bạn phải đặt, và các kiểm tra ngăn hệ thống khởi động với thiết lập không an toàn.
+
+<Warning>
+Máy chủ UAT có thể truy cập từ internet. Không bao giờ dùng lại mật khẩu demo cục bộ hay `TOTP_ENC_KEY` dành cho phát triển ở đó. Các kiểm tra khởi động bên dưới từ chối cả hai, nhưng chỉ khi `COOKIE_SECURE=true`.
+</Warning>
+
+## Khởi động hệ thống UAT
+
+Trên máy chủ, khi đã có mã nguồn và file `.env` nằm cạnh các file Compose:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.uat.yml up -d --build
+```
+
+Dùng `.env.uat.example` làm mẫu cho `.env`. File này liệt kê tên các biến và cách sinh từng bí mật.
+
+## File bổ sung thay đổi gì
+
+| Service | Cục bộ (`docker-compose.yml`) | UAT (thêm `docker-compose.uat.yml`) |
+| --- | --- | --- |
+| `postgres` | Mật khẩu mặc định là giá trị công khai | Bắt buộc `POSTGRES_PASSWORD`; dữ liệu nằm trong volume `pgdata`; `restart: unless-stopped`; vẫn chỉ gắn vào `127.0.0.1:5432` |
+| `seed` | Chấp nhận khóa TOTP phát triển và mật khẩu seed rỗng | Bắt buộc `TOTP_ENC_KEY` và `XINVEST_SEED_PASSWORD`; `COOKIE_SECURE` bị đặt cứng là `true` |
+| `api` | Chấp nhận khóa TOTP phát triển | Bắt buộc `TOTP_ENC_KEY`; `COOKIE_SECURE` bị đặt cứng là `true` |
+| `web` | Mở cổng 80 | Không mở cổng nào; chỉ Caddy truy cập được |
+| `caddy` | Không có | `caddy:2.8-alpine` trên cổng 80 và 443, phục vụ tên miền trong `UAT_DOMAIN` |
+
+PostgreSQL không bao giờ mở ra giao diện mạng công khai. Để xem cơ sở dữ liệu, hãy kết nối ngay trên máy chủ.
+
+## Biến môi trường
+
+| Biến | Bắt buộc cho UAT | Mục đích |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | Có | Mật khẩu cơ sở dữ liệu. Các file Compose dựng `XINVEST_DB_DSN` cho container từ biến này. |
+| `TOTP_ENC_KEY` | Có | Khóa hex 32 byte dùng mã hóa bí mật TOTP của người dùng. Sinh bằng `openssl rand -hex 32`. |
+| `XINVEST_SEED_PASSWORD` | Có, trừ khi `XINVEST_SEED_MODE=none` | Mật khẩu job seed đặt cho các tài khoản demo nó tạo ra. |
+| `COOKIE_SECURE` | File bổ sung đặt là `true` | Đánh dấu cookie phiên là `Secure` và bật các kiểm tra khởi động bên dưới. |
+| `UAT_DOMAIN` | Có | Tên miền Caddy phục vụ và xin chứng chỉ TLS. |
+| `MARKET_DATA_MODE` | Không bắt buộc | `mock` (dữ liệu demo dựng sẵn) hoặc `live` (API dữ liệu thị trường công khai). |
+| `ALLOW_MOCK_DATA` | Chỉ khi `MARKET_DATA_MODE=mock` | Phải là `true` để cho phép giá mock khi `COOKIE_SECURE=true`. |
+| `XINVEST_SEED_MODE` | Không bắt buộc | `realistic` (mặc định), `fixture` hoặc `none`. |
+| `TRUSTED_PROXIES` | Không bắt buộc | Danh sách mạng, phân tách bằng dấu phẩy, có header `X-Real-IP` và `X-Forwarded-For` được tin cậy khi API đọc IP client để giới hạn đăng nhập sai. |
+| `SERVER_ADDR` | Không bắt buộc | Địa chỉ API lắng nghe bên trong container (mặc định `:8080`). |
+
+### Xử lý bí mật
+
+- **Đổi `TOTP_ENC_KEY`** khiến mọi đăng ký TOTP hiện có không đọc được nữa. Sau khi đổi khóa, hãy đặt lại TOTP cho những người dùng bị ảnh hưởng.
+- **`XINVEST_SEED_PASSWORD`** chỉ áp dụng cho tài khoản do seed tạo ra. Seed không bao giờ đổi mật khẩu của tài khoản đã tồn tại, nên đổi biến này về sau không ảnh hưởng người dùng hiện có.
+
+## Kiểm tra khi khởi động
+
+Hệ thống từ chối khởi động khi một thiết lập không an toàn. Từng kiểm tra và thông báo bạn sẽ thấy:
+
+| Ở đâu | Điều kiện | Kết quả |
+| --- | --- | --- |
+| Docker Compose | Chưa đặt `POSTGRES_PASSWORD`, `TOTP_ENC_KEY` hoặc `XINVEST_SEED_PASSWORD` | Compose dừng với `set ... in .env` trước khi container nào khởi động |
+| `seed` | `COOKIE_SECURE=true`, chế độ seed khác `none`, và `XINVEST_SEED_PASSWORD` rỗng hoặc trùng mật khẩu demo công khai | `COOKIE_SECURE=true requires a non-default XINVEST_SEED_PASSWORD (or XINVEST_SEED_MODE=none)` |
+| `seed` | `XINVEST_SEED_MODE` không phải `realistic`, `fixture` hoặc `none` | `unsupported XINVEST_SEED_MODE` |
+| `api` | `COOKIE_SECURE=true` và `TOTP_ENC_KEY` trùng khóa phát triển công khai | `TOTP_ENC_KEY is the public development key; generate one with openssl rand -hex 32 for this deployment` |
+| `api` | `MARKET_DATA_MODE=mock`, `COOKIE_SECURE=true` và `ALLOW_MOCK_DATA` khác `true` | `MARKET_DATA_MODE=mock is forbidden when COOKIE_SECURE=true unless ALLOW_MOCK_DATA=true` |
+| `api` | `MARKET_DATA_MODE` không phải `mock` hay `live` | `unsupported MARKET_DATA_MODE` |
+| `api` | `XINVEST_DB_DSN` rỗng | `XINVEST_DB_DSN is required` |
+
+Vì `api` chờ `seed` chạy xong thành công, một kiểm tra seed thất bại cũng khiến API không chạy. Đọc log của container bị lỗi bằng `docker compose logs seed` hoặc `docker compose logs api`.
+
+## Định tuyến request và TLS
+
+Caddy (`infra/caddy/Caddyfile`) xin và gia hạn chứng chỉ TLS cho `UAT_DOMAIN` và định tuyến request:
+
+| Đường dẫn | Chuyển đến |
+| --- | --- |
+| `/api/v1/*` | `api:8080`, kèm địa chỉ người gọi trong `X-Real-IP` |
+| `/healthz` | `api:8080/api/v1/healthz` |
+| Mọi đường dẫn khác | `web:80` |
+
+Caddy còn giới hạn thân request ở 10 MB và gắn header bảo mật vào mọi phản hồi: `Strict-Transport-Security`, một `Content-Security-Policy` chỉ cho phép nguồn của chính trang, `X-Frame-Options DENY`, `X-Content-Type-Options nosniff` và `Referrer-Policy strict-origin-when-cross-origin`. Caddy cũng bỏ header `Server`.
+
+Trên máy cục bộ, nginx (`infra/nginx/default.conf`) định tuyến giống vậy nhưng không có TLS.
+
+## Image
+
+| Image | Build | Khi chạy |
+| --- | --- | --- |
+| Backend (`backend/Dockerfile`) | `golang:1.26-alpine` build các binary tĩnh `server`, `seed` và `migrate` | `alpine:3.20` có chứng chỉ CA và dữ liệu múi giờ, chạy bằng user không phải root `10001` |
+| Frontend (`frontend/Dockerfile`) | `node:22-alpine` chạy `npm ci` và `npm run build` | `nginx:1.27-alpine` phục vụ thư mục `dist/` đã build |
+
+Health check của container `api` chạy `/usr/local/bin/server -healthcheck`, lệnh này gọi `/api/v1/healthz` ngay trong container.
+
+## Dữ liệu và nâng cấp
+
+- Dữ liệu cơ sở dữ liệu nằm trong volume `pgdata`, chứng chỉ của Caddy nằm trong `caddy_data`. `docker compose down` giữ chúng. `docker compose down -v` xóa chúng.
+- Migration chạy tự động: container `seed` áp dụng mọi migration còn thiếu trước khi nạp dữ liệu, và mỗi lần triển khai đều chạy lại `seed` trước khi API khởi động. Seed không tạo trùng dữ liệu, nên triển khai lại không nhân đôi dữ liệu demo.
+- Để triển khai phiên bản mới, cập nhật mã nguồn rồi chạy lại lệnh `up` với `--build`.
+
+## Trang liên quan
+
+- [Cài đặt cục bộ](/vi/engineering/local-setup)
+- [Kiến trúc](/vi/engineering/architecture)

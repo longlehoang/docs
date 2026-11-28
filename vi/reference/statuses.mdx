@@ -1,0 +1,182 @@
+---
+title: "Trạng thái và điều kiện chuyển trạng thái"
+description: "Mọi trạng thái X-Invest hiển thị, từ ngày định giá, phiên đối chiếu tới lệnh, lô nhập và phê duyệt: ý nghĩa, điều gì làm thay đổi và ai thực hiện."
+sidebarTitle: "Trạng thái"
+icon: "list-checks"
+keywords: ["trạng thái", "OPEN", "SHADOW_NAV_DRAFTED", "LOCKED", "OPEN_BREAKS", "PENDING_APPROVAL", "RECONCILED", "STAGED", "COMMITTED", "PENDING", "APPROVED"]
+---
+
+Hầu hết bản ghi trong X-Invest đều có trạng thái, hiển thị bằng nhãn màu. Trang này liệt kê từng nhóm trạng thái, ý nghĩa của từng giá trị, điều gì chuyển bản ghi sang trạng thái tiếp theo và vai trò nào thực hiện. Các vai trò là `PORTFOLIO_MANAGER` (PM), `FUND_OPERATIONS` (Ops), `COMPLIANCE_CHECKER` (Checker) và `ADMIN`. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals).
+
+Màu nhãn theo quy ước: xanh lá là đã xong hoặc đã duyệt, vàng cam là đang chờ, đỏ là bị từ chối, đã đảo hoặc có sai lệch, xanh dương là `OPEN`.
+
+## Ngày định giá
+
+Mỗi quỹ xử lý lần lượt từng [ngày định giá](/vi/reference/glossary#valuation-date). Mỗi quỹ chỉ có một ngày ở trạng thái `OPEN` hoặc `SHADOW_NAV_DRAFTED`.
+
+| Trạng thái | Ý nghĩa | Bước tiếp theo | Ai |
+|---|---|---|---|
+| `NOT_OPENED` | Hiển thị trên màn hình khi ngày chưa được mở. | **Open Valuation Day** chuyển sang `OPEN`. Ngày phải là ngày làm việc kế tiếp sau ngày đã khóa gần nhất. | Ops |
+| `OPEN` | Được ghi nhận giao dịch, dòng tiền, giá, sự kiện quyền và điều chỉnh trong ngày. Các khoản đến hạn thanh toán và sự kiện quyền có ngày không hưởng quyền đã được xử lý khi mở ngày. | **Draft Shadow NAV** chuyển sang `SHADOW_NAV_DRAFTED`. | Ops |
+| `SHADOW_NAV_DRAFTED` | Đã hạch toán trích trước trong ngày và tính Shadow NAV. Không ghi thêm bút toán mới. | Nhập sao kê ngân hàng, rồi **Checker: Approve & Lock Day** chuyển sang `LOCKED`. **Revert to OPEN** đưa về `OPEN`. | Ops hoàn nguyên; Checker khóa |
+| `LOCKED` | Đã chốt. Không thể ghi bút toán vào ngày này hoặc các ngày trước. | Không có. Sai sót phát hiện sau được xử lý bằng điều chỉnh kỳ trước vào ngày đang mở. | |
+
+Người duyệt khóa ngày phải khác người đã tính nháp Shadow NAV và khác người đã nhập sao kê ngân hàng.
+
+## Snapshot Shadow NAV
+
+| Trạng thái | Ý nghĩa | Điều gì làm thay đổi |
+|---|---|---|
+| `DRAFT` | Kết quả tính hiện hành của ngày. | Khóa ngày chuyển sang `LOCKED`. Hoàn nguyên ngày hoặc tính nháp lại chuyển sang `SUPERSEDED`. |
+| `SUPERSEDED` | Đã được thay bằng bản nháp mới hơn. Giữ lại để kiểm toán. | Không có. |
+| `LOCKED` | Shadow NAV cuối cùng, không thể thay đổi, của ngày. | Không có. |
+
+## Phiên đối chiếu
+
+Một phiên đối chiếu là một lần so sánh Shadow NAV với một sao kê của ngân hàng. Xem [Đối chiếu với Ngân hàng lưu ký](/vi/guide/custodian-reconciliation).
+
+| Trạng thái | Ý nghĩa | Điều gì làm thay đổi | Ai |
+|---|---|---|---|
+| `OPEN_BREAKS` | Có ít nhất một dòng chênh lệch vượt dung sai và chưa có ghi chú giải trình. Chưa thể khóa ngày. | Ghi chú giải trình cho mọi dòng vượt dung sai sẽ chuyển sang `PENDING_APPROVAL`. Nhập sao kê mới sẽ thay thế phiên này. | Ops |
+| `PENDING_APPROVAL` | Mọi dòng đều khớp, nằm trong dung sai hoặc đã giải trình. Sẵn sàng cho người duyệt. | Khóa ngày chuyển sang `RECONCILED`. Xóa ghi chú sẽ đưa về `OPEN_BREAKS`. | Checker khóa |
+| `RECONCILED` | Đã duyệt cùng với việc khóa ngày. Đã chốt. | Không có. | |
+| `SUPERSEDED` | Đã được thay bằng lần nhập sao kê mới hơn, hoặc bị hủy do ngày được hoàn nguyên về `OPEN`. | Không có. | |
+
+Màn hình hiển thị `NONE` khi chưa nhập sao kê nào cho ngày đó.
+
+### Giai đoạn sao kê
+
+| Giai đoạn | Ý nghĩa |
+|---|---|
+| `PRELIM` | Sao kê sơ bộ của ngân hàng. Hữu ích để phát hiện sai lệch sớm, nhưng không thể khóa ngày dựa trên sao kê này. Làm phát sinh cảnh báo `PRELIM_RECON_ACTIVE`. |
+| `FINAL` | Sao kê chính thức. Bắt buộc để khóa ngày. Không thể nhập sao kê `PRELIM` đè lên sao kê `FINAL` đang hiệu lực. |
+
+### Sai lệch đối chiếu
+
+Sai lệch không có trạng thái riêng. Mỗi sai lệch có nhóm, cờ **trong dung sai** và ghi chú giải trình (không bắt buộc). Một sai lệch được coi là chưa xử lý khi vượt dung sai và chưa có ghi chú.
+
+| Nhóm | Nội dung chênh lệch |
+|---|---|
+| `PRICE_BREAK` | Đơn giá của một mã, hoặc giá trị thị trường khi sao kê không có đơn giá. |
+| `QUANTITY_BREAK` | Khối lượng của một mã, hoặc số chứng chỉ quỹ đang lưu hành. |
+| `ACCRUAL_FEE_BREAK` | Lãi dự thu của tiền gửi hoặc trái phiếu, hoặc phí trích trước. |
+| `CASH_BREAK` | Số dư tiền hoặc một nhóm phải thu/phải trả, hoặc tiền gốc của khoản tiền gửi. |
+| `NAVPS_BREAK` | Tổng GAV, tổng nợ phải trả, NAV hoặc NAVPS. |
+
+## Trạng thái phê duyệt
+
+Hầu hết bản ghi làm thay đổi tiền, vị thế hoặc quy tắc đều tuân theo [kiểm soát 4 mắt](/vi/reference/glossary#four-eyes-rule): người lập tạo bản ghi ở trạng thái `PENDING`, người duyệt phê duyệt hoặc từ chối.
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `PENDING` | Đang chờ người duyệt. Chưa có hiệu lực. |
+| `APPROVED` | Đã được người duyệt (khác người lập) phê duyệt. Có hiệu lực. |
+| `REJECTED` | Bị người duyệt từ chối. Không có hiệu lực. |
+| `REVERSED` | Đã được duyệt, sau đó bị đảo. |
+| `SUPERSEDED` | Đã được thay bằng bản ghi mới hơn. |
+
+| Bản ghi | Trạng thái sử dụng | Người lập | Người duyệt |
+|---|---|---|---|
+| Biểu phí | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Quy tắc tuân thủ | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Cấu hình ánh xạ sao kê ngân hàng | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Đề xuất nới cảnh báo tuân thủ | `PENDING`, `APPROVED`, `REJECTED` | PM | Checker |
+| Sửa giá định giá | `PENDING`, `APPROVED`, `REJECTED`, `SUPERSEDED` | Ops | Checker |
+| Yêu cầu đảo bút toán | `PENDING`, `APPROVED`, `REJECTED` | PM hoặc Ops | Checker |
+| Đăng ký thực hiện quyền | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | PM hoặc Ops | Checker |
+| Quyết toán phí tháng | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+| Điều chỉnh kỳ trước | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+| Hoàn phí môi giới | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+
+Sửa giá định giá chuyển sang `SUPERSEDED` khi ngày của nó được hoàn nguyên về `OPEN`.
+
+## Khởi tạo quỹ
+
+| Trạng thái | Ý nghĩa | Ai |
+|---|---|---|
+| `NOT_ONBOARDED` | Hiển thị trên màn hình khi chưa có yêu cầu khởi tạo. | |
+| `PENDING` | Đã gửi file số dư đầu kỳ (`CUTOVER_IMPORT`) hoặc số liệu tiền và chứng chỉ quỹ ban đầu khi IPO (`SEED_IPO`). | Ops gửi |
+| `APPROVED` | Đã duyệt. X-Invest tạo và khóa snapshot Day-0. Quỹ có thể mở ngày định giá đầu tiên. | Checker duyệt |
+| `REJECTED` | Bị từ chối. Ops có thể gửi yêu cầu mới. | Checker |
+
+## Lô nhập dữ liệu
+
+File dữ liệu thị trường đi qua bước **staging** (tạm giữ) trước khi làm thay đổi bất cứ điều gì: bạn tải lên, kiểm tra các dòng và cờ cảnh báo, rồi ghi nhận hoặc từ chối.
+
+| Trạng thái | Ý nghĩa | Ai |
+|---|---|---|
+| `STAGED` | Đã tải lên và kiểm tra, đang chờ xem xét. Chưa thay đổi gì. | Ops tải lên |
+| `COMMITTED` | Đã ghi vào dữ liệu tham chiếu (giá, sự kiện quyền). | Ops ghi nhận |
+| `REJECTED` | Đã hủy. | Ops từ chối |
+
+Mỗi dòng trong lô cũng có trạng thái riêng (`PENDING`, `COMMITTED`, `REJECTED`) và có thể mang cờ cảnh báo. Xem [Định dạng file nhập](/vi/reference/import-files).
+
+## Lệnh
+
+| Trạng thái | Ý nghĩa | Điều gì làm thay đổi | Ai |
+|---|---|---|---|
+| `PENDING` | Đã đặt sau khi qua kiểm tra tuân thủ trước giao dịch. Chờ duyệt. | Duyệt hoặc từ chối. | PM đặt, Checker duyệt |
+| `APPROVED` | Có thể xuất file gửi công ty chứng khoán. | Lệnh khớp chuyển sang `PARTIALLY_FILLED` hoặc `EXECUTED`. | Ops nhập lệnh khớp |
+| `PARTIALLY_FILLED` | Đã khớp một phần. | Khớp thêm, hoặc hủy phần còn lại. | |
+| `EXECUTED` | Đã khớp toàn bộ. | Không có. | |
+| `REJECTED` | Bị người duyệt từ chối. | Không có. | |
+| `CANCELLED` | Đã hủy trước khi khớp hết. | Không có. | PM |
+
+Lệnh có kết quả tuân thủ `FAIL_BLOCK` không thể đặt hoặc duyệt. Lệnh có kết quả `WARN` chỉ được duyệt sau khi đề xuất nới đã được duyệt.
+
+## Giao dịch
+
+| Trường | Trạng thái | Ý nghĩa |
+|---|---|---|
+| Trạng thái thanh toán | `PENDING`, `SETTLED`, `REVERSED` | Chờ ngày thanh toán, đã thanh toán, hoặc đã đảo. |
+| Trạng thái phê duyệt | `NOT_REQUIRED`, `PENDING`, `APPROVED`, `REJECTED` | Giao dịch nhập từ file của công ty chứng khoán không cần duyệt. Giao dịch OTC thủ công do PM hoặc Ops nhập cần người duyệt phê duyệt. |
+
+## Dòng tiền chứng chỉ quỹ
+
+Phát hành, mua lại, tạo lập ETF và mua lại ETF dùng các trạng thái `PENDING` (đã ghi nhận, chưa thanh toán), `SETTLED` và `REVERSED`.
+
+## Kết quả kiểm tra tuân thủ
+
+| Kết quả | Ý nghĩa |
+|---|---|
+| `PASS` | Trong hạn mức. |
+| `WARN` | Vi phạm quy tắc mềm. `WARN` trước giao dịch cần được duyệt nới trước khi duyệt lệnh. Vi phạm sau giao dịch luôn là `WARN`. |
+| `FAIL_BLOCK` | Vi phạm quy tắc cứng. Lệnh bị chặn. |
+| `OVERRIDDEN` | Kết quả `WARN` đã được người duyệt chấp thuận nới. |
+| `SUPERSEDED` | Kết quả sau giao dịch bị thay thế do ngày được hoàn nguyên. |
+
+Mỗi vi phạm còn được đánh dấu `ACTIVE` (do giao dịch đề xuất gây ra) hoặc `PASSIVE` (do biến động thị trường hoặc dòng tiền, phát hiện sau khi tính nháp). Xem [Quy tắc tuân thủ](/vi/reference/compliance-rules).
+
+## Tiền gửi có kỳ hạn
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `PENDING_PLACEMENT` | Khoản gửi mới hoặc gia hạn đang chờ duyệt. |
+| `APPROVED_SCHEDULED` | Gia hạn đã duyệt, bắt đầu khi khoản gửi hiện tại đáo hạn. |
+| `ACTIVE` | Đang gửi và hưởng lãi. |
+| `PENDING_TERMINATION` | Yêu cầu tất toán trước hạn đang chờ duyệt. |
+| `MATURED` | Đã đáo hạn và được thanh toán. |
+| `EARLY_TERMINATED` | Đã tất toán trước hạn, áp dụng lãi suất phạt. |
+| `REJECTED` | Bị người duyệt từ chối. |
+| `REVERSED` | Đã đảo. |
+
+Ops đặt mới, gia hạn và yêu cầu tất toán; Checker phê duyệt.
+
+## Phong tỏa chứng khoán và danh sách tuân thủ
+
+**Phong tỏa chứng khoán** (security block) đánh dấu cổ phiếu đang bị cầm cố hoặc hạn chế. Một mục trong **danh sách tuân thủ** chặn một tổ chức phát hành hoặc một mã, hoặc đưa một mã vào danh sách cho phép, phục vụ quy tắc `BLOCKED_ISSUER_SECURITY`.
+
+| Bản ghi | Trạng thái |
+|---|---|
+| Phong tỏa chứng khoán | `PENDING`, `APPROVED`, `REJECTED`, `RELEASE_PENDING`, `RELEASED` |
+| Mục danh sách tuân thủ | `PENDING`, `APPROVED`, `REJECTED`, `REMOVE_PENDING`, `REMOVED` |
+
+Thêm mới và giải tỏa (hoặc gỡ bỏ) đều cần người duyệt khác người đề xuất phê duyệt.
+
+## Khóa kỳ kế toán
+
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `PENDING` | Ops đề nghị khóa tháng tới ngày cuối kỳ. Mọi ngày làm việc tới ngày đó phải đã `LOCKED`. |
+| `LOCKED` | Đã duyệt. Không điều chỉnh kỳ trước nào được nhắm vào ngày trong kỳ đã khóa. |
+| `REJECTED` | Bị từ chối. |

@@ -1,0 +1,120 @@
+---
+title: "Troubleshooting common X-Invest errors and blocked steps"
+description: "Fixes for the errors and blocked buttons X-Invest users meet most: alert banners, four-eyes errors, sign-in problems, rejected files, blocked orders and days."
+sidebarTitle: "Troubleshooting"
+icon: "life-buoy"
+keywords: ["troubleshooting", "errors", "FOUR_EYES_VIOLATION", "EMPTY_FILE", "INVALID_DATE", "COMPLIANCE_FAIL_BLOCK", "lock day", "PENDING_APPROVALS_EXIST", "RATE_LIMITED"]
+---
+
+When X-Invest refuses an action, it shows a red message in the form `CODE: explanation`, for example `FOUR_EYES_VIOLATION: checker cannot approve own order`. The code tells you what went wrong. This page groups the codes and blocked steps you are most likely to meet by what you see on screen, with the cause, the fix and who should act.
+
+<Tip>
+Before anything else, check the **Fund** and **Valuation Date** selectors in the top bar. Many surprises come from working on the wrong fund or day.
+</Tip>
+
+## A red alert banner on the DMR summary
+
+**You see:** `[HIGH] ... (MISSING_FINAL_STATEMENT)` or `[HIGH] ... (OPEN_RECON_BREAKS)` above the fund table.
+
+**Cause:** The fund's day is drafted but either no custodian statement was imported, or the imported statement has differences larger than the tolerance that nobody explained.
+
+**Fix:** Follow the steps in [Read the DMR summary](/en/guide/dmr-summary#the-three-alerts). **Who:** fund operations, then the checker to lock.
+
+## FOUR_EYES_VIOLATION, or the Approve button does nothing
+
+**You see:** `FOUR_EYES_VIOLATION` with a message such as "approver must differ from creator", or you cannot find an **Approve** button.
+
+**Cause:** You are trying to approve something you created yourself, or your role is not `COMPLIANCE_CHECKER`. When locking a day, the checker must also differ from the person who drafted the Shadow NAV and the person who imported the custodian statement.
+
+**Fix:** Sign out and let a different user with the `COMPLIANCE_CHECKER` role approve. See [Roles and approvals](/en/get-started/roles-and-approvals). **Who:** the checker.
+
+## A screen sends you back, or you see FORBIDDEN
+
+**Cause:** Your role cannot use that screen or action. For example, `ADMIN` users can open only the governance screen, and only `FUND_OPERATIONS` can import files.
+
+**Fix:** Ask a user with the right role, or ask an administrator if your role is wrong. **Who:** the user with the right role.
+
+## You cannot sign in
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `INVALID_CREDENTIALS` | Wrong email or password, or the account is deactivated. | Check the email. Ask an administrator to check that the account is active. |
+| `INVALID_TOTP` | The authenticator code is wrong or was already used. | Wait for the next code in your app and try again. |
+| `RATE_LIMITED` | 10 failed attempts within 5 minutes. | Wait a few minutes before trying again. |
+| `SESSION_EXPIRED`, `SESSION_IDLE_EXPIRED` | The session reached 12 hours, or had no activity for 4 hours. | Sign in again. |
+
+If you lost your authenticator, ask an administrator to select **Reset TOTP** for your account on the governance screen. See [Sign in](/en/get-started/sign-in).
+
+## Open Valuation Day is refused
+
+| Code | Cause | Fix | Who |
+| --- | --- | --- | --- |
+| `NON_BUSINESS_DAY` | The date is a weekend or holiday in the trading calendar. | Pick the next business day. If the calendar is wrong, an administrator corrects it. | Ops, or Admin for the calendar |
+| `OPEN_DAY_EXISTS` | The fund already has a day that is `OPEN` or `SHADOW_NAV_DRAFTED`. | Finish and lock that day first. | Ops and checker |
+| `INVALID_DAY_SEQUENCE` | The date is not the next business day after the last locked day. | Open the date named in the message. | Ops |
+| `FUND_NOT_ONBOARDED` | The fund has no approved, locked opening day yet. | Complete onboarding. See [Fund setup](/en/guide/onboarding). | Ops and checker |
+
+## Draft Valuation is refused
+
+| Code | Cause | Fix | Who |
+| --- | --- | --- | --- |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | No trades exist for the day. | If that is correct, tick **Confirm Zero Trades** and draft again. Otherwise import the trades first. | Ops |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | No subscriptions or redemptions exist for the day. | If that is correct, tick **Confirm Zero Flows** and draft again. Otherwise import the flows first. | Ops |
+| `PENDING_APPROVALS_EXIST` | Requests for this fund still wait for the checker. The message gives the number. | The checker approves or rejects every pending item, then Ops drafts again. The **Pending Approvals** counter on **Daily Valuation** shows how many remain. | Checker |
+| `MISSING_QUOTES` | Some holdings have no price for the day. The message lists them, as does **Missing Quotes** on **Daily Valuation**. | Import and commit the missing prices, or request a price override. | Ops |
+| `DAY_NOT_OPEN` | The day is not `OPEN`. | Open the day first, or revert it if it is already drafted. | Ops |
+
+## The lock button is greyed out or the lock is refused
+
+**You see:** **Checker: Approve & Lock Day** is disabled, or locking fails.
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `RECONCILIATION_REQUIRED` | No custodian statement was imported for the day. | Ops imports the statement. |
+| `PRELIM_RECON_NOT_LOCKABLE` | The active statement is preliminary. | Ops imports the **Final Statement**. |
+| `RECONCILIATION_NOT_READY` | The reconciliation status is `OPEN_BREAKS`. | Ops explains or fixes every out-of-tolerance break. See [Custodian reconciliation](/en/guide/custodian-reconciliation). |
+| `NOT_DRAFTED` | The day is not `SHADOW_NAV_DRAFTED`. | Ops drafts the Shadow NAV first. |
+
+## The custodian statement import is refused
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `NOT_DRAFTED` | The day has no draft Shadow NAV yet. | Draft the valuation, then import. |
+| `RECON_DATE_MISMATCH`, `RECON_FUND_MISMATCH` | The file is for another date or fund than the one selected in the top bar. | Select the matching fund and date, or get the right file. |
+| `STATEMENT_VALIDATION_FAILED` | The file failed a validation rule. The message gives the first failure. | Select **Validate File** to see every finding. If the only problem is that the bank changed its file layout, tick **Acknowledge Format Drift** and import again. |
+| `DUPLICATE_STATEMENT` | This exact file is already the active statement. | Nothing to do, or import the corrected file instead. |
+| `FINAL_RECON_EXISTS` | You tried to import a preliminary statement over a final one. | Import only final statements from now on for this day. |
+| `PROFILE_NOT_APPROVED` | The custodian file profile chosen is not approved. | The checker approves the profile on **Fund Setup & Securities**. |
+
+## An order is refused
+
+| Code | Cause | Fix | Who |
+| --- | --- | --- | --- |
+| `COMPLIANCE_FAIL_BLOCK` | The order would break a hard Circular 98 limit, for example the single-issuer cap. | Reduce or change the order. Run **Run Compliance Check** first to see which rule fails. See [Compliance rules](/en/reference/compliance-rules). | PM |
+| `OVERRIDE_REQUIRED` | The compliance check returned a soft warning (`WARN`) and no override was approved. | The PM requests an override with a reason, the checker approves it. | PM and checker |
+| `INVALID_LOT_SIZE` | The quantity is not a multiple of the security's board lot. | Round the quantity to the lot size in the message. | PM |
+| `PRICE_BAND_VIOLATION` | The limit price is outside the exchange's daily price band. | Use a price inside the band in the message. | PM |
+
+## A file import is rejected
+
+These codes appear on **Market Data & Imports**, **Fund Setup & Securities** and **Governance & Reports** when a CSV or Excel file cannot be read.
+
+| Code | Cause | Fix |
+| --- | --- | --- |
+| `MISSING_FILE` | No file was attached. | Choose a file before you select the upload button. |
+| `EMPTY_FILE` | The file has a header row but no data rows. | Check that you exported the right file. |
+| `MISSING_COLUMN` | A required column is missing. The message names it. | Use the column names from [Import file formats](/en/reference/import-files). |
+| `INVALID_DATE` | A date is not in `YYYY-MM-DD` format. | Fix the date format. |
+| `BATCH_NOT_STAGED` | You tried to commit or reject a batch that was already committed or rejected. | Refresh the list of import batches. |
+| `ORDER_NOT_APPROVED`, `ORDER_REF_MISMATCH`, `OVERFILL` | An executed trade does not match an approved order, or fills more than the order quantity. | Check the order reference and quantity in the broker file against the order blotter. |
+| `DUPLICATE_BROKER_TRADE_REF` | The broker trade reference was already imported. | Remove the duplicate row. |
+
+## A correction is refused with PERIOD_LOCKED
+
+**Cause:** The date you want to correct falls inside an accounting period that the checker already locked.
+
+**Fix:** You cannot change a locked period. Discuss with the checker how to record the correction in the current period. See [Governance and reports](/en/guide/governance-and-reports). **Who:** Ops and checker.
+
+## Still stuck
+
+Every error code is listed with its meaning in the reference pages: [Alert codes](/en/reference/alert-codes) and [Statuses](/en/reference/statuses). If the code is not listed there, send the full red message, the fund, the valuation date and the time it happened (ICT) to the engineering team.

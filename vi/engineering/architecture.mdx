@@ -1,0 +1,197 @@
+---
+title: "Kiến trúc X-Invest: Go API, React SPA, PostgreSQL"
+description: "Cách các package Go của X-Invest phụ thuộc lẫn nhau, cách frontend React gọi API, và cách PostgreSQL bảo đảm sổ cái chỉ ghi thêm và NAV đã khóa không đổi."
+sidebarTitle: "Kiến trúc"
+icon: "boxes"
+keywords: ["kiến trúc", "go", "react", "postgresql", "sqlc", "module", "sổ cái", "decimal"]
+---
+
+X-Invest gồm ba thành phần khi chạy: một API server viết bằng Go (`backend/`), một ứng dụng React một trang do nginx phục vụ (`frontend/`), và một cơ sở dữ liệu PostgreSQL 16. Trang này giải thích cách backend được chia thành các package, package nào được import package nào, cách frontend gọi API, và những quy tắc mà cơ sở dữ liệu tự thực thi để NAV lịch sử không thể thay đổi sau khi đã khóa.
+
+## Cấu trúc kho mã
+
+<Tree>
+  <Tree.Folder name="backend" defaultOpen>
+    <Tree.Folder name="api">
+      <Tree.File name="openapi.yaml" />
+    </Tree.Folder>
+    <Tree.Folder name="cmd">
+      <Tree.Folder name="server" />
+      <Tree.Folder name="seed" />
+      <Tree.Folder name="migrate" />
+    </Tree.Folder>
+    <Tree.Folder name="db">
+      <Tree.Folder name="migrations" />
+      <Tree.Folder name="queries" />
+    </Tree.Folder>
+    <Tree.Folder name="internal" />
+    <Tree.Folder name="samples" />
+    <Tree.Folder name="test" />
+    <Tree.File name="sqlc.yaml" />
+    <Tree.File name=".golangci.yml" />
+    <Tree.File name="Dockerfile" />
+  </Tree.Folder>
+  <Tree.Folder name="frontend" defaultOpen>
+    <Tree.Folder name="src">
+      <Tree.Folder name="api" />
+      <Tree.Folder name="auth" />
+      <Tree.Folder name="components" />
+      <Tree.Folder name="lib" />
+      <Tree.Folder name="pages" />
+    </Tree.Folder>
+    <Tree.Folder name="e2e" />
+    <Tree.File name="Dockerfile" />
+  </Tree.Folder>
+  <Tree.Folder name="infra">
+    <Tree.Folder name="nginx" />
+    <Tree.Folder name="caddy" />
+  </Tree.Folder>
+  <Tree.File name="Makefile" />
+  <Tree.File name="docker-compose.yml" />
+  <Tree.File name="docker-compose.uat.yml" />
+</Tree>
+
+Backend build ra ba binary từ `backend/cmd`: `server` (HTTP API), `seed` (chạy migration rồi nạp dữ liệu demo) và `migrate` (chạy migration lên hoặc xuống).
+
+## Các package backend
+
+Go module là `github.com/xinvest/backend`. Logic nghiệp vụ nằm trong `backend/internal`, mỗi miền nghiệp vụ một package. Phụ thuộc chỉ đi theo một chiều: các package nghiệp vụ dựa trên `referencedata` và `governance`, `frontoffice` dựa trên `ibor` và `ingestion`, còn `backoffice` nằm trên cùng. `server` chỉ gắn các handler vào router. Chỉ các binary trong `cmd` (và bộ integration test) mới import `server` và `seedfixture`.
+
+Chọn một package để xem nó phụ trách gì và code không phải test của nó import những package nội bộ nào.
+
+<ModuleMap />
+
+<Visibility for="agents">
+
+| Package | Phụ trách | Import nội bộ (code không phải test) |
+| --- | --- | --- |
+| `platform/money` | Làm tròn số thập phân (`HALF_UP`, `HALF_EVEN`), làm tròn VND và NAVPS, phép chia an toàn, đọc số thập phân | không có |
+| `platform/httpx` | Phản hồi JSON và khuôn lỗi API chuẩn | không có |
+| `platform/db` | Connection pool và `TxRunner`, chạy code nghiệp vụ trong một transaction | `dbgen` |
+| `dbgen` | Code Go do sqlc sinh ra từ `db/queries` và `db/migrations` | không có |
+| `governance` | Đăng nhập, phiên, TOTP, kiểm tra CSRF, kiểm tra vai trò, nhật ký kiểm toán | `dbgen`, `platform/db`, `platform/httpx` |
+| `referencedata` | Quỹ, chứng khoán, trái phiếu, chỉ số tham chiếu, lịch giao dịch | `dbgen`, `governance`, `platform/db`, `platform/httpx`, `platform/money` |
+| `ingestion` | Nguồn dữ liệu thị trường (mock hoặc live), đọc file CSV và Excel, ánh xạ cột sao kê lưu ký | `dbgen`, `governance`, `platform/db`, `platform/httpx`, `platform/money`, `referencedata` |
+| `ibor` | Vị thế, giá vốn bình quân gia quyền di động, sự kiện doanh nghiệp, dự báo tiền, định giá | `dbgen`, `governance`, `platform/db`, `platform/httpx`, `platform/money`, `referencedata` |
+| `frontoffice` | Tái cơ cấu danh mục, lệnh, kiểm tra tuân thủ Thông tư 98, danh sách chặn | `dbgen`, `governance`, `ibor`, `ingestion`, `platform/db`, `platform/httpx`, `platform/money`, `referencedata` |
+| `backoffice` | Onboarding, dòng tiền quỹ, trích trước, tiền gửi có kỳ hạn, Shadow NAV, quy trình ngày, đối chiếu, DMR, hoàn phí, khóa kỳ, báo cáo | `dbgen`, `frontoffice`, `governance`, `ibor`, `ingestion`, `platform/db`, `platform/httpx`, `platform/money`, `referencedata` |
+| `server` | Router chi gắn route của mọi package | `backoffice`, `frontoffice`, `governance`, `ibor`, `ingestion`, `platform/httpx`, `referencedata` |
+| `seedfixture` | Bộ dữ liệu demo: dữ liệu thực tế từ đầu năm và bộ nền 5 ngày cho test | `backoffice`, `dbgen`, `frontoffice`, `governance`, `ibor`, `platform/db`, `platform/money`, `referencedata` |
+
+</Visibility>
+
+Mỗi package nghiệp vụ có cùng một cấu trúc: `service.go` chứa logic nghiệp vụ, `handler.go` có phương thức `RegisterRoutes(r chi.Router)`, và test nằm cạnh code. Service nhận một `db.TxRunner`, nên unit test có thể truyền runner giả thay cho cơ sở dữ liệu thật.
+
+## HTTP API
+
+API được phục vụ dưới `/api/v1` bởi router [chi](https://github.com/go-chi/chi). Hợp đồng API được mô tả trong `backend/api/openapi.yaml`.
+
+- `/api/v1/healthz` và `/api/v1/auth/login` là hai route duy nhất không cần phiên đăng nhập.
+- Mọi request khác cần cookie `xinvest_session`. Request thay đổi dữ liệu (`POST`, `PUT`, `PATCH`, `DELETE`) còn phải gửi CSRF token của phiên trong header `X-CSRF-Token`, nếu không API trả về `403 CSRF_INVALID`.
+- Khi phiên chưa qua bước xác thực TOTP, API trả về `401 MFA_REQUIRED` cho mọi route trừ `GET /api/v1/auth/me`, `POST /api/v1/auth/totp/verify` và `POST /api/v1/auth/logout`.
+- Kiểm tra vai trò dùng `governance.RequireRoles(...)` trên từng nhóm route. Bốn vai trò là `PORTFOLIO_MANAGER`, `FUND_OPERATIONS`, `COMPLIANCE_CHECKER` và `ADMIN`.
+
+### Chi tiết xác thực
+
+Mật khẩu được băm bằng argon2id. Phiên lưu trong PostgreSQL và có hiệu lực 12 giờ (`SessionTTL`). Bí mật TOTP được mã hóa bằng AES-GCM với khóa 32 byte trong `TOTP_ENC_KEY`. Đăng nhập sai bị giới hạn tần suất theo IP và email; IP của client chỉ được đọc từ header của proxy khi request đến từ một mạng nằm trong `TRUSTED_PROXIES`.
+
+## Frontend
+
+Frontend dùng React 18 với React Router, build bằng Vite và được nginx phục vụ dưới dạng file tĩnh. Mỗi màn hình là một file trong `frontend/src/pages`:
+
+| Route | Component trang |
+| --- | --- |
+| `/dmr` | `DmrSummaryPage.tsx` |
+| `/onboarding` | `OnboardingPage.tsx` |
+| `/portfolio` | `PortfolioRebalancePage.tsx` |
+| `/ingestion` | `IngestionPage.tsx` |
+| `/daily-nav` | `DailyNavPage.tsx` |
+| `/reconciliation` | `ReconciliationPage.tsx` |
+| `/governance` | `GovernanceReportsPage.tsx` |
+
+API client trong `frontend/src/api/client.ts` dùng `openapi-fetch` với kiểu dữ liệu sinh từ `backend/api/openapi.yaml` vào `frontend/src/api/schema.d.ts` (`make openapi`). Client giữ CSRF token trong bộ nhớ và gắn nó vào các request thay đổi dữ liệu.
+
+Trong bộ container Docker, nginx (`infra/nginx/default.conf`) chuyển `/api/v1/` sang container API và trả về `index.html` cho mọi đường dẫn khác. Khi chạy `npm run dev`, dev server của Vite chuyển `/api/v1` sang `http://localhost:8080`.
+
+## Cơ sở dữ liệu
+
+Thay đổi schema PostgreSQL là các migration đánh số trong `backend/db/migrations`, mỗi miền nghiệp vụ một file (`000001_governance` đến `000006_backoffice`, cộng thêm `000007_ops_compliance_hardening`). Chúng được nhúng vào binary Go và áp dụng bằng golang-migrate, qua `cmd/migrate` hoặc tự động qua `cmd/seed` trước khi nạp dữ liệu.
+
+SQL nằm trong `backend/db/queries`. [sqlc](https://sqlc.dev) chuyển SQL thành code Go có kiểu trong `internal/dbgen` (`make sqlc`). `sqlc.yaml` ánh xạ mọi cột `numeric` sang `shopspring/decimal.Decimal` và mọi cột `uuid` sang `google/uuid.UUID`, nên tiền không bao giờ đi qua kiểu số thực dấu phẩy động.
+
+### Quy tắc do cơ sở dữ liệu thực thi
+
+Một số bảo đảm không phụ thuộc vào code ứng dụng, vì trigger thực thi chúng:
+
+- **Bảng chỉ ghi thêm.** `audit_logs`, `ibor_entries` và `ibor_postings` từ chối mọi `UPDATE` và `DELETE` với thông báo "table is append-only". Sửa sai bằng bút toán mới (ví dụ bút toán đảo), không bao giờ sửa trực tiếp.
+- **NAV đã khóa không đổi.** Dòng trong `shadow_nav_snapshots` không bao giờ xóa được, và dòng ở trạng thái `LOCKED` không sửa được.
+- **Kiểm soát 4 mắt ở mức cơ sở dữ liệu.** Snapshot chỉ được `LOCKED` khi `locked_by` có giá trị và khác `created_by`.
+- **Không ghi lùi ngày vào sổ cái.** Bút toán IBOR bị từ chối nếu ngày định giá của nó không sau ngày đã khóa gần nhất của quỹ.
+
+## Tiền và làm tròn
+
+Mọi số tiền dùng `shopspring/decimal`. Package `platform/money` làm tròn theo chế độ cấu hình của quỹ: `HALF_UP` hoặc `HALF_EVEN` (làm tròn kiểu ngân hàng). Số tiền VND làm tròn đến đồng, NAVPS làm tròn theo số chữ số thập phân của quỹ (2 hoặc 4).
+
+Linter thực thi quy tắc này. `.golangci.yml` dùng `forbidigo` để chặn `float32`, `float64`, `.Float64`, `.InexactFloat64`, `strconv.ParseFloat` và package `math`. Lệnh cấm chỉ được nới trong test, file `handler.go`, `cmd/`, `internal/dbgen/`, `internal/platform/db/`, `internal/platform/httpx/` và `test/`.
+
+## Dữ liệu thị trường
+
+Package `ingestion` đọc giá cổ phiếu và sự kiện doanh nghiệp từ nguồn dữ liệu chọn bằng `MARKET_DATA_MODE`:
+
+- `mock`: nguồn demo dựng sẵn với dữ liệu kịch bản.
+- `live`: một API dữ liệu thị trường Việt Nam công khai.
+
+Server từ chối khởi động với `mock` khi `COOKIE_SECURE=true`, trừ khi đặt thêm `ALLOW_MOCK_DATA=true`. Xem [Triển khai](/vi/engineering/deployment).
+
+export const ModuleMap = () => {
+  const modules = [
+    { name: "platform/money", layer: "Nền tảng", desc: "Làm tròn số thập phân theo HALF_UP hoặc HALF_EVEN, làm tròn VND và NAVPS, phép chia an toàn và đọc số thập phân không dùng float.", imports: [] },
+    { name: "platform/httpx", layer: "Nền tảng", desc: "Phản hồi JSON và khuôn lỗi API chuẩn.", imports: [] },
+    { name: "platform/db", layer: "Nền tảng", desc: "Connection pool và TxRunner, chạy code nghiệp vụ trong một transaction.", imports: ["dbgen"] },
+    { name: "dbgen", layer: "Nền tảng", desc: "Code Go do sqlc sinh ra từ db/queries và db/migrations.", imports: [] },
+    { name: "governance", layer: "Nghiệp vụ", desc: "Đăng nhập, phiên, TOTP, kiểm tra CSRF, kiểm tra vai trò và nhật ký kiểm toán.", imports: ["dbgen", "platform/db", "platform/httpx"] },
+    { name: "referencedata", layer: "Nghiệp vụ", desc: "Quỹ, chứng khoán, trái phiếu, chỉ số tham chiếu và lịch giao dịch.", imports: ["dbgen", "governance", "platform/db", "platform/httpx", "platform/money"] },
+    { name: "ingestion", layer: "Nghiệp vụ", desc: "Nguồn dữ liệu thị trường (mock hoặc live), đọc CSV và Excel, ánh xạ cột sao kê lưu ký.", imports: ["dbgen", "governance", "platform/db", "platform/httpx", "platform/money", "referencedata"] },
+    { name: "ibor", layer: "Nghiệp vụ", desc: "Vị thế, giá vốn bình quân gia quyền di động, sự kiện doanh nghiệp, dự báo tiền và định giá.", imports: ["dbgen", "governance", "platform/db", "platform/httpx", "platform/money", "referencedata"] },
+    { name: "frontoffice", layer: "Nghiệp vụ", desc: "Tái cơ cấu danh mục, lệnh, kiểm tra tuân thủ Thông tư 98 và danh sách chặn.", imports: ["dbgen", "governance", "ibor", "ingestion", "platform/db", "platform/httpx", "platform/money", "referencedata"] },
+    { name: "backoffice", layer: "Nghiệp vụ", desc: "Onboarding, dòng tiền quỹ, trích trước, tiền gửi có kỳ hạn, Shadow NAV, quy trình ngày, đối chiếu, DMR, hoàn phí, khóa kỳ và báo cáo.", imports: ["dbgen", "frontoffice", "governance", "ibor", "ingestion", "platform/db", "platform/httpx", "platform/money", "referencedata"] },
+    { name: "server", layer: "Kết nối", desc: "Router chi gắn route của mọi package.", imports: ["backoffice", "frontoffice", "governance", "ibor", "ingestion", "platform/httpx", "referencedata"] },
+    { name: "seedfixture", layer: "Kết nối", desc: "Bộ dữ liệu demo: dữ liệu thực tế từ đầu năm và bộ nền 5 ngày cho test.", imports: ["backoffice", "dbgen", "frontoffice", "governance", "ibor", "platform/db", "platform/money", "referencedata"] },
+  ];
+  const layers = ["Kết nối", "Nghiệp vụ", "Nền tảng"];
+  const [active, setActive] = useState("backoffice");
+  const current = modules.find((m) => m.name === active);
+  const usedBy = modules.filter((m) => m.imports.includes(active)).map((m) => m.name);
+  const boxStyle = (name) => {
+    const isActive = name === active;
+    const isImport = current.imports.includes(name);
+    const isUser = usedBy.includes(name);
+    return {
+      padding: "8px 10px", borderRadius: 8, font: "inherit", fontSize: 13, cursor: "pointer", color: "inherit", textAlign: "left", minWidth: 0,
+      border: isActive ? "2px solid #3b82f6" : isImport ? "2px solid #10b981" : isUser ? "2px dashed #f59e0b" : "1px solid rgba(127,127,127,.3)",
+      background: isActive ? "rgba(59,130,246,.14)" : isImport ? "rgba(16,185,129,.10)" : "transparent",
+    };
+  };
+  return (
+    <div className="not-prose" style={{ border: "1px solid rgba(127,127,127,.25)", borderRadius: 12, padding: 16, display: "grid", gap: 12 }}>
+      {layers.map((layer) => (
+        <div key={layer} style={{ display: "grid", gap: 6 }}>
+          <div style={{ fontSize: 12, opacity: 0.7, textTransform: "uppercase", letterSpacing: 0.5 }}>{layer}</div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
+            {modules.filter((m) => m.layer === layer).map((m) => (
+              <button key={m.name} type="button" onClick={() => setActive(m.name)} style={boxStyle(m.name)} aria-pressed={m.name === active}>
+                <code style={{ fontSize: 12 }}>{m.name}</code>
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+      <div style={{ borderTop: "1px solid rgba(127,127,127,.25)", paddingTop: 12, display: "grid", gap: 6, fontSize: 14 }}>
+        <div style={{ fontWeight: 600 }}><code>{current.name}</code></div>
+        <div>{current.desc}</div>
+        <div><span style={{ color: "#10b981", fontWeight: 600 }}>Import: </span>{current.imports.length ? current.imports.join(", ") : "không có package nội bộ"}</div>
+        <div><span style={{ color: "#f59e0b", fontWeight: 600 }}>Được import bởi: </span>{usedBy.length ? usedBy.join(", ") : "chỉ cmd/ và test"}</div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,106 @@
+---
+title: "Settle fees, lock periods, export reports and audit"
+description: "Settle monthly fee invoices, lock accounting periods, download the monthly summary and audit pack, review the audit trail, and manage users and the calendar."
+sidebarTitle: "Governance and reports"
+keywords: ["governance", "reports", "fee invoice", "fee settlement", "period lock", "monthly summary", "audit pack", "audit trail", "user administration", "trading calendar"]
+icon: "shield-check"
+---
+
+The **Governance & Reports** screen (address `/governance`) covers the month-end and control work in X-Invest: settling the custodian's and manager's fee invoices against what was accrued, locking finished months, downloading the Excel reports that auditors and regulators ask for, and reading the audit trail. For the `ADMIN` role the same address shows user administration and the trading calendar instead, under the menu label **Governance & Admin**.
+
+## Who uses this screen
+
+| Role | What they see and do |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Upload fee invoices, submit fee settlements, request period locks, download reports, read the audit trail. |
+| `COMPLIANCE_CHECKER` | Approve or reject fee settlements and period locks, download reports, read the full audit trail. |
+| `PORTFOLIO_MANAGER` | Download reports and read the operational audit trail. The fee and period-lock cards show "Operations & Checker only". |
+| `ADMIN` | Only **User Administration**, **Trading Calendar Editor** and the user and calendar audit trail. No access to fund data. |
+
+Fee settlements and period locks follow the [four-eyes rule](/en/get-started/roles-and-approvals): the checker must differ from the person who submitted them.
+
+## Settle a month's fees
+
+During the month X-Invest accrues fees every day. When the invoice arrives, you settle it: X-Invest compares the invoice with the total accrued and books the payment.
+
+<Warning>
+Settle fees while the valuation day is `OPEN`, before you draft the Shadow NAV. The settlement date must be the current open valuation date (`DATE_NOT_OPEN` otherwise).
+</Warning>
+
+<Steps>
+  <Step title="Upload the invoice">
+    As `FUND_OPERATIONS`, in **Monthly Fee Invoices, True-Ups & Settlements**, choose the file under **Custodian Fee Invoice CSV** and click **Upload Fee Invoice**.
+  </Step>
+  <Step title="Review the staged lines">
+    The staged lines show **Billing Month**, **Fee Type**, **Invoice Amount (VND)**, **Ref**, **Due Date** and **Flags**.
+  </Step>
+  <Step title="Submit">
+    Click **Submit All Staged Settlements**. X-Invest creates one settlement per line with status `PENDING` and calculates the variance between invoice and accrual.
+  </Step>
+  <Step title="Approve">
+    A different `COMPLIANCE_CHECKER` reviews the settlements table (**Month**, **Fee Type**, **Accrued (VND)**, **Invoice (VND)**, **Variance (VND)**, **Settled Date**, **Ref**, **Status**) and clicks **Approve** or **Reject** on each row. Approval books the fee payment in the fund's ledger.
+  </Step>
+</Steps>
+
+If there is no file, enter one fee by hand with **Billing Month**, **Fee Type**, **Invoice Amt (VND)**, **Invoice Ref** and **Settled Date**, then click **Manual Fee Settlement**.
+
+Uploading the same invoice file twice is refused with `DUPLICATE_FILE`. A second settlement for the same month, fee type and date is refused with `DUPLICATE_FEE_SETTLEMENT`.
+
+## Lock a month
+
+A period lock closes an accounting month. After it, no prior-period adjustment can target a date in that month.
+
+<Steps>
+  <Step title="Lock every day first">
+    Every business day up to the month end must already be `LOCKED` on [Daily Valuation](/en/guide/daily-shadow-nav). Otherwise X-Invest refuses with `PERIOD_DAYS_NOT_LOCKED`.
+  </Step>
+  <Step title="Request the lock">
+    As `FUND_OPERATIONS`, in **Monthly Period Locks**, set **Period End Date** and click **Request Period Lock**. The lock waits as `PENDING`.
+  </Step>
+  <Step title="Approve">
+    A different `COMPLIANCE_CHECKER` clicks **Approve Lock**. The status becomes `LOCKED`.
+  </Step>
+</Steps>
+
+## Download reports
+
+**Excel Summary & Compliance Audit Pack** offers two Excel downloads for the selected fund. Any operational role can download them.
+
+| Report | Input | Sheets |
+| :--- | :--- | :--- |
+| **Download Monthly Summary (.xlsx)** | **Monthly Summary (YYYY-MM)** | `Performance_Summary`, `Fee_Reconciliation`, `Compliance_Summary` |
+| **Download Audit Pack (.xlsx)** | **Audit Pack From** and **Audit Pack To** | `1_Circular98_Compliance_Log`, `2_Shadow_NAV_Recon_Register`, `3_Holdings_Cost_RealizedPnL` |
+
+The audit pack holds the three records an inspection usually asks for: every Circular 98 compliance check, every Shadow NAV with its custodian reconciliation, and holdings with their average cost and realized profit and loss.
+
+## Read the audit trail
+
+Every action in X-Invest is written to an audit log that cannot be edited. **Role-Partitioned Audit Trail** shows it with columns **ID**, **Occurred At**, **Entity Type**, **Action**, **Entity ID** and **After Summary**. Use the entity type filter (for example `PIPELINE_DAY`, `ORDER`, `RECONCILIATION`, `FEE_SETTLEMENT`) and click **Refresh**.
+
+What you can see depends on your role:
+
+| Role | Entries shown |
+| :--- | :--- |
+| `PORTFOLIO_MANAGER`, `FUND_OPERATIONS` | Fund operations entries. Not `USER` or `CALENDAR`. |
+| `COMPLIANCE_CHECKER` | All entries. |
+| `ADMIN` | Only `USER` and `CALENDAR` entries. |
+
+Asking for an entity type outside your partition returns `FORBIDDEN`.
+
+## Administer users (ADMIN)
+
+**User Administration** lists **Email**, **Full Name**, **Role**, **TOTP**, **Active** and **Actions**.
+
+- **Create a user**: enter **Email**, **Full Name**, **Password (12+ chars)** and **Role**, then click **Create User**. Passwords shorter than 12 characters are refused with `WEAK_PASSWORD`.
+- **Deactivate** or **Activate** an account from its row.
+- **Reset TOTP** clears a user's two-factor authenticator, for example after a lost phone. The user sets it up again after signing in.
+
+## Edit the trading calendar (ADMIN)
+
+**Trading Calendar Editor** sets which dates are business days. Choose a **Date**, tick **Business Day** or leave it clear for a holiday, add an optional **Holiday Name**, and click **Save Calendar Day**. X-Invest uses the calendar for settlement dates (T+2) and for counting accrual days. A date on or before the latest valuation date any fund has started cannot be changed (`CALENDAR_LOCKED`).
+
+## Related pages
+
+- [Daily Valuation](/en/guide/daily-shadow-nav) for prior-period adjustments.
+- [Roles and approvals](/en/get-started/roles-and-approvals) for what each role can do.
+- [Statuses](/en/reference/statuses) for fee settlement and period lock statuses.

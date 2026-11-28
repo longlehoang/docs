@@ -1,0 +1,182 @@
+---
+title: "Monitor holdings, check compliance and place orders"
+description: "Read cash and positions, run Circular 98 pre-trade checks, submit and approve orders, preview ETF rebalances and book OTC trades on Portfolio & Orders."
+sidebarTitle: "Portfolio and orders"
+keywords: ["portfolio", "investable cash", "settled cash", "trade-date cash", "order blotter", "pre-trade compliance", "Circular 98", "rebalance", "board lot", "price band", "OTC trade"]
+icon: "briefcase"
+---
+
+The **Portfolio & Orders** screen (address `/portfolio`) is where portfolio managers see what a fund owns and how much cash it can spend, test a trade against the Circular 98 limits before placing it, and send orders for approval. The same screen holds the ETF rebalance preview, manual OTC trades, restricted lists and share pledges. Everything on it is for the fund and valuation date selected in the top bar.
+
+## Who uses this screen
+
+| Role | What they can do here |
+| :--- | :--- |
+| `PORTFOLIO_MANAGER` | Run compliance checks, submit and cancel orders, export approved orders, preview ETF rebalances, request compliance overrides, book OTC trades, restrict shares. |
+| `FUND_OPERATIONS` | Stage compliance rules and restricted-list entries, book OTC trades, restrict shares, request trade reversals. |
+| `COMPLIANCE_CHECKER` | Approve or reject orders, OTC trades, reversals, rules, overrides, restricted-list entries and share restrictions. |
+| `ADMIN` | No access. |
+
+Every approval here follows the [four-eyes rule](/en/get-started/roles-and-approvals). A checker cannot approve or reject an item they created (`FOUR_EYES_VIOLATION`).
+
+## Cash and positions
+
+The top card is titled **Portfolio & Cash Summary**, followed by the fund code and date. Click **Refresh** to reload it. Six figures sit at the top:
+
+| Figure | What it tells you |
+| :--- | :--- |
+| **Settled Cash (VND)** | Cash actually in the fund's bank account today. This should match the custodian. |
+| **Trade-Date Cash (VND)** | Settled cash plus money the fund is owed (unsettled sales, dividends and coupons due, subscriptions due) minus money it owes (unsettled purchases, redemptions due). It is the cash position if every trade already done had settled. |
+| **Projected T+1 / T+2 (VND)** | Settled cash expected one and two business days from now, after the receipts and payments due by then. |
+| **Accrued Fee Payables (VND)** | Fees accrued so far and not yet paid. |
+| **Open Buy Orders Value (VND)** | Value of buy orders that are placed but not yet filled. |
+| **Investable Cash (VND)** | What the portfolio manager can still spend. |
+
+Investable cash is calculated as:
+
+```text
+Investable Cash = Trade-Date Cash
+                - Accrued Fee Payables
+                - Min Cash Buffer (set per fund)
+                - Open Buy Orders Value
+```
+
+If the fund is not set to allow spending sale proceeds before they settle, X-Invest also subtracts sale receivables that settle after today.
+
+The positions table has one row per holding:
+
+| Column | Meaning |
+| :--- | :--- |
+| **Ticker**, **Class** | The security and its asset class. |
+| **Tradable Qty** | Shares the fund holds and that are settled. |
+| **Blocked Qty** | Shares under a pledge, lock-up or restriction (see [Share pledges](#share-pledges-and-restrictions)). |
+| **Sellable Qty** | Tradable minus blocked. Sell orders cannot exceed this. |
+| **Unsettled Buy** | Shares bought but not yet delivered (equities settle two business days after the trade, T+2). |
+| **Pending CA** | Shares from a stock dividend or bonus issue that count toward the fund's value but cannot be sold until they are listed. |
+| **Total Qty** | Everything the fund economically owns: tradable, unsettled buy and pending CA shares together. |
+| **W.Avg Cost** | Moving weighted-average cost per share. |
+| **Mkt Price**, **Price Source / Date** | The price used and where it came from. |
+| **Market Value (VND)**, **Accrued Int (VND)** | Value at that price, and interest accrued for bonds. |
+
+See the [Glossary](/en/reference/glossary) for settlement, corporate actions and weighted-average cost.
+
+## Check a trade before you place it
+
+**Pre-Trade Compliance Check** runs a proposed trade through the fund's approved [Circular 98 rules](/en/reference/compliance-rules) without saving anything.
+
+<Steps>
+  <Step title="Describe the trade">
+    As `PORTFOLIO_MANAGER`, choose the **Security**, the **Side** (`BUY` or `SELL`), the **Qty** and the **Limit Price (VND)**.
+  </Step>
+  <Step title="Run the check">
+    Click **Run Compliance Check**.
+  </Step>
+  <Step title="Read the result">
+    The table lists each rule with **Rule**, **Scope**, **Measured (%)** and **Result**. `PASS` means the rule is met. `WARN` means a soft limit is crossed: you can still go ahead, but a checker must approve an override. `FAIL_BLOCK` means a hard limit is crossed: the order will be refused.
+  </Step>
+</Steps>
+
+## Submit an order and get it approved
+
+<Steps>
+  <Step title="Fill in the order">
+    In **Order Entry (Pending Checker Approval)**, enter an optional **Client Order Ref**, the **Security**, **Side / Type** (`BUY` or `SELL`, and `LIMIT`, `ATC` or `ATO`), **Order Qty** and **Limit Price (VND)**.
+  </Step>
+  <Step title="Submit">
+    Click **Submit Order**. X-Invest runs the compliance check again. The order lands in the **Order Blotter** with status `PENDING`.
+  </Step>
+  <Step title="Resolve any warning">
+    If a rule returned `WARN`, go to **Compliance Checks, Rules & Overrides**, pick the check in **Select WARN check...**, type an **Override justification** and click **Request Override**. A checker approves the override.
+  </Step>
+  <Step title="Approve">
+    A `COMPLIANCE_CHECKER` who did not submit the order clicks **Approve** or **Reject** on the order row.
+  </Step>
+  <Step title="Send it to the broker">
+    In the **Order Blotter**, tick the approved orders in the **Sel** column and click **Export Selected Approved**. X-Invest downloads a CSV for the broker.
+  </Step>
+</Steps>
+
+The order is rejected at submission if:
+
+| Error code | Reason |
+| :--- | :--- |
+| `INVALID_LOT_SIZE` | The quantity is not a multiple of the security's **Lot Size** (the board lot set in the Securities Master). |
+| `PRICE_BAND_VIOLATION` | A `LIMIT` price is outside the previous close plus or minus the security's **Price Limit (%)**. |
+| `COMPLIANCE_FAIL_BLOCK` | A hard compliance rule failed. |
+| `INSUFFICIENT_TRADABLE_SHARES` | A sell is larger than the sellable quantity. |
+| `DUPLICATE_CLIENT_ORDER_REF` | The client order reference is already used. |
+
+The checker cannot approve an order that still has a `FAIL_BLOCK` result (`COMPLIANCE_FAIL_BLOCK`) or a `WARN` without an approved override (`OVERRIDE_REQUIRED`).
+
+### Order statuses
+
+| Status | Meaning |
+| :--- | :--- |
+| `PENDING` | Submitted, waiting for a checker. |
+| `APPROVED` | Approved and ready to export to the broker. |
+| `REJECTED` | Rejected by the checker. |
+| `PARTIALLY_FILLED` | Some broker fills have been imported. |
+| `EXECUTED` | Fully filled. |
+| `CANCELLED` | Cancelled by the portfolio manager. You can cancel a `PENDING`, `APPROVED` or `PARTIALLY_FILLED` order with **Cancel**. |
+
+Broker fills reach X-Invest when fund operations import the broker's executed trades file on [Market Data & Imports](/en/guide/ingestion). Each fill is matched to its parent order.
+
+## Preview an ETF rebalance
+
+**ETF Benchmark Rebalance Preview** works for a fund that has a benchmark. It calculates the trades needed to bring the fund back in line with the benchmark weights.
+
+<Steps>
+  <Step title="Set optional inputs">
+    As `PORTFOLIO_MANAGER`, enter **Spread % (opt)** to skip securities whose drift is smaller than this, and **Cash Adj VND (opt)** to simulate cash coming in or going out.
+  </Step>
+  <Step title="Run the preview">
+    Click **Preview Rebalance Basket**.
+  </Step>
+  <Step title="Read the basket">
+    The summary shows **Projected GAV**, **Equity Budget**, **Net Buy + Est Fees** and **Sufficient Cash**. The table lists **Ticker**, **Price**, **Cur Wt%**, **Tgt Wt%**, **Drift%**, **Target Qty**, **Delta Qty**, **Est Value (VND)**, **Volume Share (%)** and **Days to Liquidate**.
+  </Step>
+</Steps>
+
+Target quantities are rounded down to whole board lots. Sells are capped at the sellable quantity, so the preview never proposes selling shares that are blocked or still pending from a corporate action. The preview does not create orders: enter the ones you want in **Order Entry**.
+
+The preview fails with `NO_BENCHMARK` if the fund has no benchmark, `NO_BENCHMARK_WEIGHTS` if the benchmark has no constituents, or `MISSING_CONSTITUENT_PRICE` if a constituent has no price.
+
+## Compliance rules and overrides
+
+The **Compliance Checks, Rules & Overrides** card lists past checks (**Stage**, **Rule**, **Scope**, **Measured%**, **AMC%**, **Status**). Fund operations stage new rules here by choosing a rule code, entering **Max %** and **Min %**, choosing an enforcement mode (`HARD_BLOCK`, `SOFT_WARN_OVERRIDE` or `PASSIVE_TRACK`) and clicking **Stage Rule**. A checker activates it with **Approve Rule**. What each rule code measures is in [Compliance rules](/en/reference/compliance-rules).
+
+The overrides table shows **Rule / Scope**, **Reason**, **Status** and **Action**. A checker approves pending overrides there.
+
+## Book an OTC trade
+
+Use **Manual OTC Trade & Trade Blotter** for trades that do not come through the broker file, such as negotiated bond trades.
+
+<Steps>
+  <Step title="Enter the trade">
+    As `PORTFOLIO_MANAGER` or `FUND_OPERATIONS`, fill in **Broker Ref**, **Security**, **Side**, **Qty**, **Clean Price**, and where relevant **Accrued Int**, **Fee / Tax**, **Tax (VND)** and **Settle Date**.
+  </Step>
+  <Step title="Book it">
+    Click **Book OTC Trade**. The trade is checked against the compliance rules and waits as `PENDING`.
+  </Step>
+  <Step title="Approve">
+    A different `COMPLIANCE_CHECKER` clicks **Approve** on the trade row.
+  </Step>
+</Steps>
+
+### Reverse a trade
+
+If a trade was booked by mistake, click **Reverse** on an approved trade, or tick several and click **Reverse Selected Batch**. A checker then clicks **Approve Reversal**. You can only reverse trades from the current open valuation date (`NOT_DAY_T_TRADE` otherwise), and not if it would leave a negative quantity (`REVERSAL_NEGATIVE_BUCKET`).
+
+## Restricted lists
+
+**Restricted Lists & Equity Whitelists** holds entries of kind `ISSUER_BLOCK`, `SECURITY_BLOCK` or `SECURITY_WHITELIST`. Fund operations add an entry with a reason and click **Add Entry**. A checker approves it. To remove an approved entry, fund operations click **Request Removal** and a checker clicks **Approve Removal** or **Reject Removal**. Entry statuses: `PENDING`, `APPROVED`, `REJECTED`, `REMOVE_PENDING`, `REMOVED`.
+
+## Share pledges and restrictions
+
+**Share Pledges & Restrictions** blocks part of a holding from being sold. Fund operations or the portfolio manager choose a type (`PLEDGE`, `LOCKUP` or `RESTRICTION`), a **Qty**, the dates and a reason, then click **Restrict Shares**. Once a checker approves, the quantity shows in **Blocked Qty** and is no longer sellable. To lift it, click **Release**, and a checker clicks **Approve Release** or **Reject Release**. Statuses: `PENDING`, `APPROVED`, `REJECTED`, `RELEASE_PENDING`, `RELEASED`.
+
+## Related pages
+
+- [Compliance rules](/en/reference/compliance-rules) for every rule code and enforcement mode.
+- [Market Data & Imports](/en/guide/ingestion) for importing broker fills.
+- [Statuses](/en/reference/statuses) for all status values in one place.

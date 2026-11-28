@@ -1,8 +1,8 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "sequoia",
-  "name": "Knowledge base",
-  "description": "Onboarding, employee handbook, HR guides, IT help, company policies, and department runbooks.",
+  "name": "X-Invest",
+  "description": "X-Invest is an internal investment book of record and Shadow NAV platform for Vietnam open-end funds and ETFs, with daily custodian reconciliation.",
   "colors": {
     "primary": "#166E3F",
     "light": "#26BD6C",
@@ -19,134 +19,133 @@
     "options": ["copy", "view", "assistant", "mcp", "add-mcp"]
   },
   "navigation": {
-    "tabs": [
+    "languages": [
       {
-        "tab": "Onboarding",
-        "groups": [
+        "language": "en",
+        "tabs": [
           {
-            "group": "Welcome",
-            "pages": ["index"]
-          },
-          {
-            "group": "Your first days",
-            "pages": [
-              "onboarding/first-day",
-              "onboarding/first-week",
-              "onboarding/meet-the-team"
+            "tab": "User guide",
+            "groups": [
+              {
+                "group": "Get started",
+                "pages": [
+                  "en/index",
+                  "en/get-started/roles-and-approvals",
+                  "en/get-started/sign-in"
+                ]
+              },
+              {
+                "group": "Daily work",
+                "pages": [
+                  "en/guide/daily-cycle",
+                  "en/guide/dmr-summary",
+                  "en/guide/onboarding",
+                  "en/guide/portfolio-and-rebalance",
+                  "en/guide/ingestion",
+                  "en/guide/daily-shadow-nav",
+                  "en/guide/custodian-reconciliation",
+                  "en/guide/governance-and-reports"
+                ]
+              },
+              {
+                "group": "Help",
+                "pages": [
+                  "en/guide/troubleshooting",
+                  "en/guide/five-day-scenario"
+                ]
+              }
             ]
           },
           {
-            "group": "Tools & access",
-            "pages": [
-              "onboarding/tools/laptop-setup",
-              "onboarding/tools/account-access",
-              "onboarding/tools/vpn-setup"
+            "tab": "Reference",
+            "groups": [
+              {
+                "group": "Lookup tables",
+                "pages": [
+                  "en/reference/glossary",
+                  "en/reference/alert-codes",
+                  "en/reference/statuses"
+                ]
+              }
+            ]
+          },
+          {
+            "tab": "Engineering",
+            "groups": [
+              {
+                "group": "Developer guide",
+                "pages": [
+                  "en/engineering/architecture",
+                  "en/engineering/local-setup",
+                  "en/engineering/testing",
+                  "en/engineering/deployment"
+                ]
+              }
             ]
           }
         ]
       },
       {
-        "tab": "HR & People",
-        "groups": [
+        "language": "vi",
+        "tabs": [
           {
-            "group": "Overview",
-            "pages": ["hr-people/index"]
-          },
-          {
-            "group": "Benefits & time off",
-            "pages": [
-              "hr-people/benefits",
-              "hr-people/time-off"
+            "tab": "Hướng dẫn sử dụng",
+            "groups": [
+              {
+                "group": "Bắt đầu",
+                "pages": [
+                  "vi/index",
+                  "vi/get-started/roles-and-approvals",
+                  "vi/get-started/sign-in"
+                ]
+              },
+              {
+                "group": "Công việc hằng ngày",
+                "pages": [
+                  "vi/guide/daily-cycle",
+                  "vi/guide/dmr-summary",
+                  "vi/guide/onboarding",
+                  "vi/guide/portfolio-and-rebalance",
+                  "vi/guide/ingestion",
+                  "vi/guide/daily-shadow-nav",
+                  "vi/guide/custodian-reconciliation",
+                  "vi/guide/governance-and-reports"
+                ]
+              },
+              {
+                "group": "Hỗ trợ",
+                "pages": [
+                  "vi/guide/troubleshooting",
+                  "vi/guide/five-day-scenario"
+                ]
+              }
             ]
           },
           {
-            "group": "Growth & pay",
-            "pages": [
-              "hr-people/performance-reviews",
-              "hr-people/compensation/index",
-              "hr-people/compensation/salary-bands",
-              "hr-people/compensation/equity-overview"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "IT & Security",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["it-security/index"]
-          },
-          {
-            "group": "Access & devices",
-            "pages": [
-              "it-security/access-requests",
-              "it-security/device-policy"
+            "tab": "Tra cứu",
+            "groups": [
+              {
+                "group": "Bảng tra cứu",
+                "pages": [
+                  "vi/reference/glossary",
+                  "vi/reference/alert-codes",
+                  "vi/reference/statuses"
+                ]
+              }
             ]
           },
           {
-            "group": "Security training",
-            "pages": [
-              "it-security/security-training/index",
-              "it-security/security-training/phishing",
-              "it-security/security-training/data-handling"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Policies",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["policies/index"]
-          },
-          {
-            "group": "Conduct & spend",
-            "pages": [
-              "policies/code-of-conduct",
-              "policies/expense-reimbursement",
-              "policies/travel-policy"
-            ]
-          },
-          {
-            "group": "Remote work",
-            "pages": [
-              "policies/remote-work/index",
-              "policies/remote-work/home-office-setup",
-              "policies/remote-work/time-zones"
-            ]
-          }
-        ]
-      },
-      {
-        "tab": "Engineering",
-        "groups": [
-          {
-            "group": "Overview",
-            "pages": ["engineering/index"]
-          },
-          {
-            "group": "Setup & deployment",
-            "pages": [
-              "engineering/dev-setup",
-              "engineering/deployment"
-            ]
-          },
-          {
-            "group": "Incident response",
-            "pages": [
-              "engineering/incident-response/index",
-              "engineering/incident-response/on-call",
-              "engineering/incident-response/postmortem"
-            ]
-          },
-          {
-            "group": "Architecture",
-            "pages": [
-              "engineering/architecture/index",
-              "engineering/architecture/services-overview",
-              "engineering/architecture/data-models"
+            "tab": "Kỹ thuật",
+            "groups": [
+              {
+                "group": "Hướng dẫn cho lập trình viên",
+                "pages": [
+                  "vi/engineering/architecture",
+                  "vi/engineering/local-setup",
+                  "vi/engineering/testing",
+                  "vi/engineering/deployment"
+                ]
+              }
             ]
           }
         ]

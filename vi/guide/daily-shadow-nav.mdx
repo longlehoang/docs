@@ -1,0 +1,252 @@
+---
+title: "Mở ngày, tính nháp Shadow NAV và khóa ngày định giá"
+description: "Chạy một ngày định giá trên Daily Valuation: mở ngày, xem trích trước và dòng tiền, tính nháp Shadow NAV, hoàn nguyên khi cần, và để Checker khóa ngày."
+sidebarTitle: "Định giá hằng ngày"
+keywords: ["định giá hằng ngày", "Shadow NAV", "mở ngày định giá", "tính nháp", "khóa ngày", "trích trước", "NAVPS", "GAV", "sửa giá", "điều chỉnh kỳ trước", "hoàn nguyên"]
+icon: "calculator"
+---
+
+Màn hình **Daily Valuation** (địa chỉ `/daily-nav`) là nơi vận hành quỹ chạy định giá cho một quỹ trong một ngày. X-Invest tự tính bản sao giá trị tài sản ròng (NAV) của quỹ, gọi là [Shadow NAV](/vi/reference/glossary), để bạn đối chiếu với số NAV chính thức của Ngân hàng giám sát / lưu ký. Bạn mở ngày, đưa vào mọi giao dịch phát sinh, tính nháp Shadow NAV, và Checker khóa ngày khi sao kê của Ngân hàng lưu ký đã khớp.
+
+## Ai dùng màn hình này
+
+| Vai trò | Được làm gì ở đây |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Mở ngày, thêm dòng tiền, đề xuất sửa giá, đảo bút toán và điều chỉnh kỳ trước, ghi nhận hoàn phí, tính nháp và hoàn nguyên Shadow NAV. |
+| `COMPLIANCE_CHECKER` | Duyệt sửa giá, đảo bút toán, điều chỉnh và hoàn phí. Khóa ngày. |
+| `PORTFOLIO_MANAGER` | Chỉ xem. |
+| `ADMIN` | Không có quyền truy cập. |
+
+## Các trạng thái của ngày
+
+Nhãn cạnh tiêu đề cho biết ngày đang ở đâu:
+
+| Trạng thái | Ý nghĩa | Ai chuyển tiếp |
+| :--- | :--- | :--- |
+| `NOT_OPENED` | Chưa có gì diễn ra cho quỹ và ngày này. | Vận hành quỹ nhấn **Open Valuation Day**. |
+| `OPEN` | Ngày đang mở để nhận giao dịch, dòng tiền, giá và điều chỉnh. | Vận hành quỹ nhấn **Draft Valuation**. |
+| `SHADOW_NAV_DRAFTED` | Shadow NAV đã tính xong, chờ đối chiếu với Ngân hàng lưu ký. | Checker khóa ngày, hoặc vận hành quỹ hoàn nguyên về `OPEN`. |
+| `LOCKED` | Chốt. Ngày không thể thay đổi nữa. | Không ai. Sửa sai được ghi vào ngày sau. |
+
+Mỗi quỹ chỉ có một ngày ở `OPEN` hoặc `SHADOW_NAV_DRAFTED` tại một thời điểm, và các ngày được mở theo đúng thứ tự: ngày làm việc kế tiếp sau ngày đã khóa gần nhất. Xem [Chu trình hằng ngày](/vi/guide/daily-cycle) để biết bước này nối với các màn hình khác thế nào.
+
+## Bố cục màn hình
+
+Thẻ trên cùng có tiêu đề **Daily Valuation Pipeline**, kèm mã quỹ và ngày. Dưới tiêu đề là dòng **Pending Approvals**, **Pending Orders** và **Missing Quotes** (các mã chưa có giá trong ngày). Tiếp theo là năm số liệu: **GAV (VND)**, **Total Liabilities (VND)**, **NAV (VND)**, **Outstanding Units** và **NAVPS (VND)**.
+
+Các thẻ bên dưới:
+
+- **Valuation Positions & Price Sources**: **Ticker**, **Asset Class**, **Total Qty**, **Blocked Qty**, **Sellable Qty**, **Market Price (VND)**, **Price Source / Date**, **Market Value (VND)**.
+- **Fee & Term-Deposit Accruals**: **Type / Ticker**, **Base (VND)**, **Daily Accrual (VND)**.
+- **Fund Flows on** ngày đang chọn: **Ref**, **Type**, **Cash (VND)**, **Units Delta**, **Applied NAVPS**, **Settle**.
+- **Valuation Price Overrides**, **Reversals & Prior-Period Adjustments** và **Broker & Operating Fee Refunds**.
+
+## Chạy một ngày định giá
+
+<Steps>
+  <Step title="Mở ngày">
+    Chọn quỹ và ngày trên thanh điều khiển. Với vai trò `FUND_OPERATIONS`, nhấn **Open Valuation Day**. X-Invest chuyển số dư hôm trước sang và tự động tất toán những gì đến hạn hôm nay: giao dịch có ngày thanh toán bằng hoặc trước hôm nay, coupon và đáo hạn trái phiếu, tiền gửi đáo hạn và gia hạn, dòng tiền quỹ. Hệ thống cũng xử lý các sự kiện quyền đã đến ngày giao dịch không hưởng quyền. Trạng thái chuyển sang `OPEN`.
+  </Step>
+  <Step title="Đưa dữ liệu trong ngày vào">
+    Ở [Market Data & Imports](/vi/guide/ingestion), xác nhận giá cổ phiếu và định giá trái phiếu, nhập giao dịch khớp và dòng tiền quỹ. Duyệt các lệnh và giao dịch đang chờ ở [Portfolio & Orders](/vi/guide/portfolio-and-rebalance).
+  </Step>
+  <Step title="Xem trích trước">
+    Kiểm tra **Fee & Term-Deposit Accruals**. Mỗi loại phí hiển thị cơ sở tính và số trích trước của hôm nay. Tiền gửi có kỳ hạn hiển thị lãi của hôm nay.
+  </Step>
+  <Step title="Tính nháp">
+    Nếu hôm nay quỹ không có giao dịch, tick **Confirm Zero Trades**. Nếu không có phát hành hay mua lại CCQ, tick **Confirm Zero Flows**. Nhấn **Draft Valuation**. Trạng thái chuyển sang `SHADOW_NAV_DRAFTED` và năm số liệu hiện ra.
+  </Step>
+  <Step title="Đối chiếu với Ngân hàng lưu ký">
+    Nhập sao kê của Ngân hàng lưu ký ở [Custodian Reconciliation](/vi/guide/custodian-reconciliation) và xử lý các sai lệch.
+  </Step>
+  <Step title="Khóa ngày">
+    Một `COMPLIANCE_CHECKER` nhấn **Checker: Lock Day** tại đây, hoặc **Checker: Approve & Lock Day** ở màn hình đối chiếu. Trạng thái chuyển sang `LOCKED`.
+  </Step>
+</Steps>
+
+### Vì sao không tính nháp được
+
+| Mã lỗi | Lý do | Cách xử lý |
+| :--- | :--- | :--- |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | Hôm nay không có giao dịch nào và bạn chưa xác nhận điều đó. | Tick **Confirm Zero Trades** nếu đúng, hoặc nhập giao dịch. |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | Hôm nay không có dòng tiền nào và bạn chưa xác nhận điều đó. | Tick **Confirm Zero Flows**, hoặc nhập dòng tiền. |
+| `MISSING_QUOTES` | Một hoặc nhiều mã đang nắm giữ chưa có giá trong ngày. | Xác nhận giá, hoặc đề xuất sửa giá. |
+| `DAY_NOT_OPEN` | Ngày không ở trạng thái `OPEN`. | Mở ngày trước, hoặc hoàn nguyên ngày đã tính nháp. |
+
+### Vì sao không khóa được
+
+| Mã lỗi | Lý do |
+| :--- | :--- |
+| `RECONCILIATION_REQUIRED` | Chưa nhập sao kê nào của Ngân hàng lưu ký cho ngày này. |
+| `RECONCILIATION_NOT_READY` | Đối chiếu còn sai lệch chưa giải trình. Trạng thái phải là `PENDING_APPROVAL`. |
+| `PRELIM_RECON_NOT_LOCKABLE` | Mới chỉ nhập sao kê sơ bộ. Hãy nhập sao kê chính thức. |
+| `PENDING_APPROVALS_EXIST` | Quỹ còn bản ghi chờ Checker duyệt. |
+| `FOUR_EYES_VIOLATION` | Checker là người đã tính nháp Shadow NAV hoặc đã nhập sao kê. Người khác phải khóa. |
+
+## Shadow NAV được tính thế nào
+
+X-Invest cộng những gì quỹ sở hữu và trừ những gì quỹ nợ:
+
+- **GAV** (tổng giá trị tài sản) = giá trị thị trường của chứng khoán + tiền gửi có kỳ hạn (gốc cộng lãi dự thu) + tiền đã thanh toán + phải thu từ bán chưa thanh toán + cổ tức và coupon phải thu + tiền phát hành CCQ phải thu.
+- **Tổng nợ phải trả** = phải trả cho mua chưa thanh toán + tiền mua lại CCQ phải trả + phí trích trước.
+- **NAV** = GAV trừ tổng nợ phải trả.
+- **NAVPS** (NAV trên một CCQ) = NAV chia số CCQ đang lưu hành, làm tròn theo số chữ số NAVPS của quỹ (2 hoặc 4) và cách làm tròn của quỹ.
+
+Mọi số tiền là số đồng nguyên. Hãy thử với số của bạn:
+
+<NavCalculator />
+
+<Visibility for="agents">
+
+| Dòng | Công thức |
+| :--- | :--- |
+| GAV | Giá trị thị trường chứng khoán + tiền gửi có kỳ hạn (gốc + lãi dự thu) + tiền đã thanh toán + phải thu từ bán chưa thanh toán + cổ tức và coupon phải thu + tiền phát hành CCQ phải thu |
+| Tổng nợ phải trả | Phải trả cho mua chưa thanh toán + tiền mua lại CCQ phải trả + phí trích trước |
+| NAV | GAV trừ tổng nợ phải trả |
+| NAVPS | NAV / số CCQ đang lưu hành, làm tròn 2 hoặc 4 chữ số thập phân theo `HALF_UP` hoặc `HALF_EVEN` |
+
+</Visibility>
+
+<Note>
+Công cụ tính này đã được đơn giản hóa. Nó gộp các khoản phải thu và phải trả thành từng ô nhập, và các giá trị mẫu là số giả định. X-Invest định giá từng vị thế theo giá đã xác nhận, và trái phiếu không có giá thị trường dùng mệnh giá cộng lãi dồn tích.
+</Note>
+
+### Phí được trích trước thế nào
+
+Mỗi loại phí trong biểu phí của quỹ được trích hằng ngày trên cơ sở tính của nó: NAV ngày hôm trước (`PREVIOUS_NAV`) hoặc GAV hôm nay (`CURRENT_GAV`). Với phí theo bậc, mỗi phần của cơ sở tính chịu mức phí năm của bậc đó. Số phí trong ngày là:
+
+```text
+phí ngày = tổng theo các bậc (phần cơ sở tính x mức phí năm theo bps) x số ngày trích / (10.000 x 365)
+```
+
+Số ngày trích phụ thuộc quy tắc của quỹ. Với `FRIDAY_INCLUSIVE`, Thứ Sáu trích ba ngày (Thứ Sáu, Thứ Bảy, Chủ Nhật). Với `MONDAY_INCLUSIVE`, Thứ Hai gánh phần cuối tuần.
+
+## Sửa trước khi khóa ngày
+
+<AccordionGroup>
+  <Accordion title="Hoàn nguyên ngày đã tính nháp">
+    Khi ngày đang ở `SHADOW_NAV_DRAFTED`, vận hành quỹ nhập lý do (ví dụ "nhập giao dịch trễ") và nhấn **Revert to OPEN**. X-Invest đảo các bút toán trích trước trong ngày, đánh dấu bản nháp là đã thay thế (superseded) và mở lại ngày. Bổ sung dữ liệu còn thiếu rồi tính nháp lại.
+  </Accordion>
+  <Accordion title="Thêm dòng tiền bằng tay">
+    Ở thẻ dòng tiền, nhập **Flow Ref**, chọn `OEF_SUB`, `OEF_RED`, `ETF_CREATE` hoặc `ETF_REDEEM`, điền **Gross Cash**, **Units Delta** và **Applied NAVPS**, rồi nhấn **Add Flow**.
+  </Accordion>
+  <Accordion title="Sửa giá định giá">
+    Nếu một mã không có giá dùng được, chọn mã đó ở **Valuation Price Overrides**, nhập **Clean Price** (và **Dirty Price** với trái phiếu) cùng **Reason**, rồi nhấn **Request Override**. Checker nhấn **Approve**. Giá sửa chỉ áp dụng cho ngày đang mở.
+  </Accordion>
+  <Accordion title="Đảo một bút toán đã ghi">
+    Ở **Reversals & Prior-Period Adjustments**, nhập **Reverses Entry ID** và **Reason**, rồi nhấn **Request Reversal**. Checker duyệt. Bạn phải đảo bút toán thủ công gần nhất trước (nếu không báo `LIFO_VIOLATION`), và không thể đảo bút toán tất toán tự động.
+  </Accordion>
+  <Accordion title="Ghi nhận hoàn phí">
+    Ở **Broker & Operating Fee Refunds**, nhập **Refund Ref**, chọn hoàn phí môi giới hoặc một loại phí, nhập **Amount (VND)** và lý do, rồi nhấn **Stage Refund**. Checker duyệt hoặc từ chối.
+  </Accordion>
+</AccordionGroup>
+
+## Sửa một ngày đã khóa
+
+Ngày đã khóa không bao giờ thay đổi. Để sửa, ghi một **điều chỉnh kỳ trước** (prior-period adjustment, PPA) vào ngày đang mở: đặt ngày quá khứ cần điều chỉnh, chọn loại phí nếu liên quan, tài khoản ghi Nợ và ghi Có (**Dr Acct**, **Cr Acct**), **Amount** và lý do, rồi nhấn **Submit PPA**. Checker duyệt. Điều chỉnh không được nhắm vào ngày thuộc tháng đã khóa kỳ kế toán (`PERIOD_LOCKED`).
+
+## Trang liên quan
+
+- [Custodian Reconciliation](/vi/guide/custodian-reconciliation) cho bước giữa tính nháp và khóa ngày.
+- [Trạng thái](/vi/reference/statuses) cho mọi trạng thái của ngày, snapshot và phê duyệt.
+- [Thuật ngữ](/vi/reference/glossary) cho GAV, NAV, NAVPS và trích trước.
+
+export const NavCalculator = () => {
+  const [v, setV] = useState({
+    securities: "180000000000",
+    deposits: "50000000000",
+    cash: "20000000000",
+    receivables: "5000000000",
+    payables: "4000000000",
+    fees: "300000000",
+    units: "25000000",
+  });
+  const [scale, setScale] = useState(2);
+  const [mode, setMode] = useState("HALF_UP");
+
+  const toInt = (s) => {
+    const c = String(s).replace(/[^0-9-]/g, "");
+    if (c === "" || c === "-") return BigInt(0);
+    return BigInt(c);
+  };
+  const group = (b) => {
+    const neg = b < BigInt(0);
+    const s = (neg ? -b : b).toString();
+    const g = s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + g;
+  };
+  const parseUnits = (s) => {
+    const c = String(s).replace(/[^0-9.]/g, "");
+    const parts = c.split(".");
+    const ip = parts[0] || "0";
+    const fp = ((parts[1] || "") + "00000000").slice(0, 8);
+    return BigInt(ip + fp);
+  };
+  const navps = (nav, unitsScaled) => {
+    if (unitsScaled <= BigInt(0)) return null;
+    const neg = nav < BigInt(0);
+    const a = neg ? -nav : nav;
+    const num = a * BigInt(10) ** BigInt(8 + scale);
+    let q = num / unitsScaled;
+    const r = num % unitsScaled;
+    const twice = r * BigInt(2);
+    if (twice > unitsScaled) q = q + BigInt(1);
+    else if (twice === unitsScaled) {
+      if (mode === "HALF_UP" || q % BigInt(2) === BigInt(1)) q = q + BigInt(1);
+    }
+    const base = BigInt(10) ** BigInt(scale);
+    const ip = q / base;
+    const fp = (q % base).toString().padStart(scale, "0");
+    return (neg ? "-" : "") + group(ip) + "." + fp;
+  };
+
+  const gav = toInt(v.securities) + toInt(v.deposits) + toInt(v.cash) + toInt(v.receivables);
+  const liab = toInt(v.payables) + toInt(v.fees);
+  const nav = gav - liab;
+  const result = navps(nav, parseUnits(v.units));
+
+  const fields = [
+    ["securities", "Giá trị thị trường chứng khoán (VND)"],
+    ["deposits", "Tiền gửi có kỳ hạn gồm lãi dự thu (VND)"],
+    ["cash", "Tiền đã thanh toán (VND)"],
+    ["receivables", "Phải thu: bán, cổ tức, coupon, phát hành CCQ (VND)"],
+    ["payables", "Phải trả: mua, mua lại CCQ (VND)"],
+    ["fees", "Phí trích trước (VND)"],
+    ["units", "Số CCQ đang lưu hành"],
+  ];
+  const box = { border: "1px solid rgba(127,127,127,.25)", borderRadius: 8, padding: 10, minWidth: 0 };
+  const input = { width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid rgba(127,127,127,.35)", background: "transparent", color: "inherit", font: "inherit" };
+
+  return (
+    <div className="not-prose" style={{ border: "1px solid rgba(127,127,127,.25)", borderRadius: 12, padding: 16, display: "grid", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+        {fields.map(([k, label]) => (
+          <label key={k} style={{ display: "grid", gap: 4, fontSize: 13, minWidth: 0 }}>
+            {label}
+            <input style={input} inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+          </label>
+        ))}
+        <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+          Số chữ số NAVPS
+          <select style={input} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+            <option value={2}>2</option>
+            <option value={4}>4</option>
+          </select>
+        </label>
+        <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+          Cách làm tròn
+          <select style={input} value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="HALF_UP">HALF_UP</option>
+            <option value="HALF_EVEN">HALF_EVEN</option>
+          </select>
+        </label>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>GAV (VND)</div><div style={{ fontWeight: 600 }}>{group(gav)}</div></div>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>Tổng nợ phải trả (VND)</div><div style={{ fontWeight: 600 }}>{group(liab)}</div></div>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>NAV (VND)</div><div style={{ fontWeight: 600 }}>{group(nav)}</div></div>
+        <div style={{ ...box, borderColor: "#3b82f6" }}><div style={{ fontSize: 12, opacity: 0.7 }}>NAVPS (VND)</div><div style={{ fontWeight: 600 }}>{result === null ? "Số CCQ phải lớn hơn 0" : result}</div></div>
+      </div>
+    </div>
+  );
+};

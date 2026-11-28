@@ -1,0 +1,94 @@
+---
+title: "Sign in, set up two-factor login and find your way"
+description: "How to sign in to X-Invest, turn on authenticator (TOTP) codes, use the fund and valuation date selectors, change your password and sign out safely."
+sidebarTitle: "Sign in"
+icon: "log-in"
+keywords: ["sign in", "login", "TOTP", "MFA", "two-factor", "password", "fund selector", "valuation date", "sign out"]
+---
+
+You sign in to X-Invest with your email and password, plus a six-digit code from an authenticator app if your account has two-factor login (TOTP) turned on. After sign-in, two selectors at the top of the page, **Fund** and **Valuation Date**, decide which fund and which day every screen shows. This page covers sign-in, two-factor setup, the top bar and signing out.
+
+<Info>
+Your administrator gives you your email and first password. X-Invest does not let you register yourself.
+</Info>
+
+## Sign in
+
+<Steps>
+  <Step title="Open X-Invest">
+    Open the X-Invest address your administrator gave you. If you are not signed in, X-Invest opens the sign-in page.
+  </Step>
+  <Step title="Enter your credentials">
+    Type your **Email** and **Password**. If your account uses two-factor login, you can also type the current code in **TOTP Code (if MFA enabled)** now.
+  </Step>
+  <Step title="Select Sign In">
+    Select **Sign In**. If your account uses two-factor login and you left the code empty, X-Invest asks for it on a second step: type it in **Authenticator Code** and select **Verify TOTP**. Select **Cancel** to go back.
+  </Step>
+  <Step title="Start on your landing screen">
+    X-Invest opens the screen that matches your role. See the table below.
+  </Step>
+</Steps>
+
+| Role | Landing screen |
+| --- | --- |
+| `PORTFOLIO_MANAGER` | **Portfolio & Orders** |
+| `FUND_OPERATIONS` | **Daily Valuation** |
+| `COMPLIANCE_CHECKER` | **Custodian Reconciliation** |
+| `ADMIN` | **Governance & Admin** |
+
+### Sign-in rules
+
+- After 10 failed attempts within 5 minutes for the same email from the same network address, sign-in is refused with `RATE_LIMITED`. Wait a few minutes and try again.
+- An authenticator code works only once. If you reuse a code, X-Invest rejects it with `INVALID_TOTP`. Wait for the next code.
+- A session ends after 12 hours, or after 4 hours without activity. You then return to the sign-in page.
+
+## Turn on two-factor login (TOTP)
+
+Two-factor login adds a six-digit code from an authenticator app on your phone to every sign-in.
+
+<Steps>
+  <Step title="Open Account Security">
+    Select the round button with your initials in the top right corner, then select **Account Security**.
+  </Step>
+  <Step title="Generate a secret">
+    Under **Two-Factor TOTP**, enter your current password and select **Generate New TOTP Secret**. If two-factor login is already on, X-Invest also asks for a current code before it replaces the old secret.
+  </Step>
+  <Step title="Add it to your authenticator app">
+    X-Invest shows a **Secret** and a **URI**. Add the secret to your authenticator app.
+  </Step>
+  <Step title="Confirm">
+    Type the six-digit code your app shows and select **Confirm & Activate TOTP**. The heading changes to **Two-Factor TOTP (Enabled)**.
+  </Step>
+</Steps>
+
+<Warning>
+If you lose your authenticator, you cannot sign in. Ask a user with the `ADMIN` role to select **Reset TOTP** for your account on the governance screen.
+</Warning>
+
+## Change your password
+
+In **Account Security**, under **Change Password (min 12 chars)**, enter your current password and a new one of at least 12 characters, then select **Update Password**. X-Invest signs out every session for your account, including the current one. Sign in again with the new password.
+
+## The top bar
+
+Every screen except the admin screen shares the same top bar.
+
+| Control | What it does |
+| --- | --- |
+| **Fund** | Chooses the fund you work on. Each entry shows the fund code and type, for example `XIEQF (OEF)`. Every screen follows this choice. |
+| **Valuation Date** | Chooses the business day you work on. After sign-in it starts at the most recent day that any fund has opened. |
+| Initials button | Opens a menu with your name, email and role, plus **Account Security** and **Sign Out**. |
+
+The navigation bar under the top bar lists the screens. See [Introduction](/en) for what each screen does. Users with the `ADMIN` role do not see the fund and date selectors, and their navigation shows only **Governance & Admin**.
+
+<Tip>
+If a screen looks empty or shows an unexpected state, check the **Fund** and **Valuation Date** selectors first. Most "missing data" questions come from looking at the wrong fund or day.
+</Tip>
+
+## Sign out
+
+Select your initials, then **Sign Out**. Sign out before you hand the computer to someone else, and when you switch between a maker account and a checker account during testing.
+
+## Local demo accounts
+
+A local or test installation seeded with demo data has one account per role: `pm@xinvest.local`, `ops@xinvest.local`, `checker@xinvest.local` and `admin@xinvest.local`. Ask your administrator or the engineering team for the password. Never use demo accounts on a system that holds real fund data.

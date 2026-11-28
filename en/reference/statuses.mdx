@@ -1,0 +1,182 @@
+---
+title: "Statuses and what moves a record to the next one"
+description: "Every status X-Invest shows, from valuation days and reconciliation runs to orders, imports and approvals: what it means, what changes it and who acts."
+sidebarTitle: "Statuses"
+icon: "list-checks"
+keywords: ["status", "OPEN", "SHADOW_NAV_DRAFTED", "LOCKED", "OPEN_BREAKS", "PENDING_APPROVAL", "RECONCILED", "STAGED", "COMMITTED", "PENDING", "APPROVED"]
+---
+
+Almost every record in X-Invest carries a status, shown as a coloured badge. This page lists each set of statuses, what each value means, what moves a record to the next status and which role does it. Roles are `PORTFOLIO_MANAGER` (PM), `FUND_OPERATIONS` (Ops), `COMPLIANCE_CHECKER` (Checker) and `ADMIN`. See [Roles and approvals](/en/get-started/roles-and-approvals).
+
+Badge colours follow a pattern: green for finished or approved, amber for waiting, red for rejected, reversed or broken, and blue for `OPEN`.
+
+## Valuation day
+
+Each fund works through one [valuation day](/en/reference/glossary#valuation-date) at a time. Only one day per fund can be `OPEN` or `SHADOW_NAV_DRAFTED`.
+
+| Status | Meaning | Next step | Who |
+|---|---|---|---|
+| `NOT_OPENED` | Shown on screen when the day has not been opened yet. | **Open Valuation Day** moves it to `OPEN`. The day must be the next business day after the latest locked day. | Ops |
+| `OPEN` | Trades, flows, prices, corporate actions and adjustments can be booked for the day. Due settlements and ex-date corporate actions were processed when the day opened. | **Draft Shadow NAV** moves it to `SHADOW_NAV_DRAFTED`. | Ops |
+| `SHADOW_NAV_DRAFTED` | The day's accruals are posted and the Shadow NAV is calculated. No new entries can be booked. | Import the custodian statement, then **Checker: Approve & Lock Day** moves it to `LOCKED`. **Revert to OPEN** moves it back to `OPEN`. | Ops reverts; Checker locks |
+| `LOCKED` | Final. Nothing can be booked on or before this date. | None. Later corrections go through a prior-period adjustment on the open day. | |
+
+The checker who locks a day must be a different person from the user who drafted the Shadow NAV and the user who imported the custodian statement.
+
+## Shadow NAV snapshot
+
+| Status | Meaning | What changes it |
+|---|---|---|
+| `DRAFT` | The current calculation for the day. | Locking the day makes it `LOCKED`. Reverting the day or drafting again makes it `SUPERSEDED`. |
+| `SUPERSEDED` | Replaced by a newer draft. Kept for audit. | None. |
+| `LOCKED` | The final, unchangeable Shadow NAV for the day. | None. |
+
+## Reconciliation run
+
+A reconciliation run is one comparison of the Shadow NAV with one custodian statement. See [Custodian reconciliation](/en/guide/custodian-reconciliation).
+
+| Status | Meaning | What changes it | Who |
+|---|---|---|---|
+| `OPEN_BREAKS` | At least one line differs by more than tolerance and has no resolution note. The day cannot be locked. | Adding a resolution note to every out-of-tolerance line moves it to `PENDING_APPROVAL`. Importing a new statement replaces the run. | Ops |
+| `PENDING_APPROVAL` | Every line matches, is within tolerance or is explained. Ready for the checker. | Locking the day moves it to `RECONCILED`. Clearing a note moves it back to `OPEN_BREAKS`. | Checker locks |
+| `RECONCILED` | Approved together with the day lock. Final. | None. | |
+| `SUPERSEDED` | Replaced by a newer statement import, or cancelled because the day was reverted to `OPEN`. | None. | |
+
+The screen shows `NONE` when no statement has been imported for the day.
+
+### Statement stage
+
+| Stage | Meaning |
+|---|---|
+| `PRELIM` | A preliminary statement from the custodian bank. Useful to find breaks early, but the day cannot be locked on it. Raises the `PRELIM_RECON_ACTIVE` alert. |
+| `FINAL` | The final statement. Required to lock the day. You cannot import a `PRELIM` statement over an active `FINAL` one. |
+
+### Reconciliation breaks
+
+Breaks do not have a status of their own. Each one has a category, a **within tolerance** flag and an optional resolution note. A break is unresolved when it is outside tolerance and has no note.
+
+| Category | What differs |
+|---|---|
+| `PRICE_BREAK` | A holding's unit price, or its market value when the statement gives no unit price. |
+| `QUANTITY_BREAK` | A holding's quantity, or the fund's outstanding units. |
+| `ACCRUAL_FEE_BREAK` | Accrued interest on a term deposit or bond, or an accrued fee. |
+| `CASH_BREAK` | A cash balance or receivable/payable bucket, or a term deposit's principal. |
+| `NAVPS_BREAK` | The GAV, total liabilities, NAV or NAVPS totals. |
+
+## Approval statuses
+
+Most records that change money, positions or rules follow the [four-eyes rule](/en/reference/glossary#four-eyes-rule): a maker creates them as `PENDING` and a checker approves or rejects them.
+
+| Status | Meaning |
+|---|---|
+| `PENDING` | Waiting for a checker. Not yet in effect. |
+| `APPROVED` | Approved by a checker who is not the maker. In effect. |
+| `REJECTED` | Refused by the checker. Has no effect. |
+| `REVERSED` | Was approved, then undone by a reversal. |
+| `SUPERSEDED` | Replaced by a newer record. |
+
+| Record | Statuses used | Maker | Checker |
+|---|---|---|---|
+| Fee schedule | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Compliance rule | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Custodian mapping profile | `PENDING`, `APPROVED`, `REJECTED` | Ops | Checker |
+| Compliance override | `PENDING`, `APPROVED`, `REJECTED` | PM | Checker |
+| Price override | `PENDING`, `APPROVED`, `REJECTED`, `SUPERSEDED` | Ops | Checker |
+| Reversal request | `PENDING`, `APPROVED`, `REJECTED` | PM or Ops | Checker |
+| Corporate action election | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | PM or Ops | Checker |
+| Monthly fee settlement | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+| Prior-period adjustment | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+| Broker fee refund | `PENDING`, `APPROVED`, `REJECTED`, `REVERSED` | Ops | Checker |
+
+A price override is marked `SUPERSEDED` when its day is reverted to `OPEN`.
+
+## Fund onboarding
+
+| Status | Meaning | Who |
+|---|---|---|
+| `NOT_ONBOARDED` | Shown on screen when no onboarding request exists. | |
+| `PENDING` | An opening balance file (`CUTOVER_IMPORT`) or an IPO cash seed (`SEED_IPO`) was submitted. | Ops submits |
+| `APPROVED` | Approved. X-Invest creates and locks the Day-0 snapshot. The fund can open its first valuation day. | Checker approves |
+| `REJECTED` | Refused. Ops can submit a new request. | Checker |
+
+## Import batches
+
+Market data files go through **staging** before they change anything: you upload, inspect the rows and flags, then commit or reject.
+
+| Status | Meaning | Who |
+|---|---|---|
+| `STAGED` | Uploaded and checked, waiting for review. Nothing is changed yet. | Ops uploads |
+| `COMMITTED` | Written to the reference data (prices, corporate actions). | Ops commits |
+| `REJECTED` | Discarded. | Ops rejects |
+
+Each staged row also has its own status (`PENDING`, `COMMITTED`, `REJECTED`) and may carry warning flags. See [Import files](/en/reference/import-files#validation-flags).
+
+## Orders
+
+| Status | Meaning | What changes it | Who |
+|---|---|---|---|
+| `PENDING` | Submitted after passing pre-trade compliance. Waiting for approval. | Approve or reject. | PM submits, Checker approves |
+| `APPROVED` | Can be exported and sent to the broker. | Broker fills move it to `PARTIALLY_FILLED` or `EXECUTED`. | Ops imports fills |
+| `PARTIALLY_FILLED` | Some quantity is filled. | More fills, or cancel the rest. | |
+| `EXECUTED` | Fully filled. | None. | |
+| `REJECTED` | Refused by the checker. | None. | |
+| `CANCELLED` | Cancelled before being fully filled. | None. | PM |
+
+An order with a `FAIL_BLOCK` compliance result cannot be submitted or approved. An order with a `WARN` result can only be approved after its override is approved.
+
+## Trades
+
+| Field | Statuses | Meaning |
+|---|---|---|
+| Settlement status | `PENDING`, `SETTLED`, `REVERSED` | Waiting for settlement date, settled, or undone. |
+| Approval status | `NOT_REQUIRED`, `PENDING`, `APPROVED`, `REJECTED` | Broker trades imported from a file need no approval. Manual OTC trades entered by PM or Ops need a checker's approval. |
+
+## Fund flows
+
+Subscriptions, redemptions, ETF creations and ETF redemptions use `PENDING` (booked, not yet settled), `SETTLED` and `REVERSED`.
+
+## Compliance check results
+
+| Result | Meaning |
+|---|---|
+| `PASS` | Within the rule. |
+| `WARN` | Breaches a soft rule. A pre-trade `WARN` needs an approved override before the order is approved. Post-trade breaches are always `WARN`. |
+| `FAIL_BLOCK` | Breaches a hard rule. The order is blocked. |
+| `OVERRIDDEN` | A `WARN` whose override a checker approved. |
+| `SUPERSEDED` | A post-trade result replaced because the day was reverted. |
+
+Each breach is also labelled `ACTIVE` (caused by a proposed trade) or `PASSIVE` (caused by market moves or flows, found after the draft). See [Compliance rules](/en/reference/compliance-rules).
+
+## Term deposits
+
+| Status | Meaning |
+|---|---|
+| `PENDING_PLACEMENT` | A new placement or rollover waiting for approval. |
+| `APPROVED_SCHEDULED` | An approved rollover that starts when the current deposit matures. |
+| `ACTIVE` | Placed and earning interest. |
+| `PENDING_TERMINATION` | An early termination waiting for approval. |
+| `MATURED` | Reached maturity and paid out. |
+| `EARLY_TERMINATED` | Closed before maturity, with the penalty rate applied. |
+| `REJECTED` | Refused by the checker. |
+| `REVERSED` | Undone. |
+
+Ops places, rolls over and requests termination; the checker approves.
+
+## Security blocks and compliance lists
+
+A **security block** marks shares that are pledged or restricted. A **compliance list** entry blocks an issuer or security, or whitelists a security, for the `BLOCKED_ISSUER_SECURITY` rule.
+
+| Record | Statuses |
+|---|---|
+| Security block | `PENDING`, `APPROVED`, `REJECTED`, `RELEASE_PENDING`, `RELEASED` |
+| Compliance list entry | `PENDING`, `APPROVED`, `REJECTED`, `REMOVE_PENDING`, `REMOVED` |
+
+Adding and releasing (or removing) each need a checker's approval, by someone other than the person who requested it.
+
+## Period locks
+
+| Status | Meaning |
+|---|---|
+| `PENDING` | Ops asked to lock the month up to a period end date. Every business day up to that date must already be `LOCKED`. |
+| `LOCKED` | Approved. No prior-period adjustment can target a date in the locked period. |
+| `REJECTED` | Refused. |

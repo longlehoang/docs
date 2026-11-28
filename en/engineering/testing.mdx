@@ -1,0 +1,113 @@
+---
+title: "Test X-Invest: lint, unit, integration and E2E suites"
+description: "What make lint, test, integration and e2e check in X-Invest, the 85 percent coverage gate, how to run a single test and where the 5-day fixtures live."
+sidebarTitle: "Testing"
+icon: "flask-conical"
+keywords: ["testing", "golangci-lint", "go test", "coverage", "vitest", "playwright", "integration", "fixtures"]
+---
+
+X-Invest has four test layers, each behind one `make` target: static checks, fast unit tests with a coverage gate, a PostgreSQL integration suite, and a Playwright end-to-end run against the full Docker stack. This page explains what each layer covers, what it needs to run, and how to run a single test while you work.
+
+## Overview
+
+| Target | Needs | Covers |
+| --- | --- | --- |
+| `make lint` | `golangci-lint` v2, Node.js | Go static analysis with the float ban, ESLint, TypeScript type check |
+| `make test` | Go, Node.js | Go unit tests with race detector and coverage gate, Vitest frontend tests |
+| `make integration` | Running PostgreSQL | Full 5-day lifecycle against a real database, triggers and constraints |
+| `make e2e` | Docker, Playwright browsers | The 5-day lifecycle through the browser against the whole stack |
+
+## Lint
+
+```bash
+make lint
+```
+
+This runs `golangci-lint run ./...` in `backend/`, then `npm run lint` (ESLint) and `npx tsc --noEmit` in `frontend/`.
+
+The Go configuration (`backend/.golangci.yml`) enables `errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused` and `forbidigo`. `forbidigo` blocks floating-point types and functions in money code. See [Money and rounding](/en/engineering/architecture#money-and-rounding) for the list and the excluded paths.
+
+## Unit tests and the coverage gate
+
+```bash
+make test
+```
+
+The backend half runs `go test -race` with a coverage profile over seven core packages:
+
+- `internal/platform/money`
+- `internal/governance`
+- `internal/referencedata`
+- `internal/ingestion`
+- `internal/ibor`
+- `internal/frontoffice`
+- `internal/backoffice`
+
+It then removes `_test.go` and `handler.go` lines from the profile (written to `coverage_core.out`) and fails if total coverage is below **85.0%**. HTTP handlers are therefore outside the gate; the domain logic is inside it.
+
+The frontend half runs `npm test`, which is `vitest run` over `src/**/*.test.{ts,tsx}`.
+
+### Run one unit test
+
+```bash
+cd backend && go test -run TestOnboardingTDsCAsFlowsPipelineReconLocksAndReports ./internal/backoffice/
+cd frontend && npx vitest run src/lib/format.test.ts
+```
+
+## Integration suite
+
+```bash
+make up-db && make migrate-up && make integration
+```
+
+`make integration` runs `go test -v -tags=integration ./test/...` in `backend/`. The files in `backend/test` carry the `integration` build tag, so plain `go test ./...` skips them.
+
+Each test connects with `XINVEST_DB_DSN` (falling back to the local default DSN), creates its own throwaway database named `xinvest_int_<random>`, applies all migrations to it, and drops it with `DROP DATABASE ... WITH (FORCE)` when it finishes. Your main `xinvest` database is not touched, but the database user must be allowed to create databases.
+
+| Test | What it checks |
+| --- | --- |
+| `TestFullFiveDayLifecycleAndDBConstraints` | Seeds the fixture baseline and drives the 5-day scenario through the HTTP API, including the VND and NAVPS values and the database triggers and constraints |
+| `TestRealisticYTDSeedAndDMR` | Loads the realistic year-to-date dataset, checks it has at least 220 trading days and all four funds, checks that a second run is idempotent, and checks that the DMR summary shows the four funds on the latest date |
+
+Run one of them:
+
+```bash
+cd backend && go test -v -tags=integration -run TestRealisticYTDSeedAndDMR ./test/...
+```
+
+## End-to-end tests
+
+```bash
+make e2e
+```
+
+This target:
+
+1. Runs `make reset-db`, which deletes the database volume.
+2. Starts the full stack with `XINVEST_SEED_MODE=fixture`, so the database holds only the deterministic 5-day baseline.
+3. Runs `npx playwright test` in `frontend/`.
+
+<Warning>
+`make e2e` wipes your local database. Run `make reset-db && make up` afterwards to get the realistic dataset back.
+</Warning>
+
+The suite is one spec, `frontend/e2e/five-day-lifecycle.spec.ts`. It walks through the 5-day lifecycle in the browser: cut-over onboarding, a Circular 98 block, custodian reconciliation breaks, fee settlement and reports. Playwright uses `http://localhost` as the base URL, one worker, a 120-second test timeout, and keeps a trace when a test fails.
+
+If Playwright has no browsers yet, install them once with `npx playwright install` in `frontend/`.
+
+## Fixtures
+
+The deterministic dataset lives in `backend/samples`, one folder per day:
+
+| Folder | Business date |
+| --- | --- |
+| `day0_onboarding/` | Opening balances for the three fixture funds |
+| `day1_thu/` | 2026-10-22 |
+| `day2_fri/` | 2026-10-23 |
+| `day3_mon/` | 2026-10-26 |
+| `day4_tue/` | 2026-10-27 |
+| `day5_wed/` | 2026-10-28 |
+
+The files are CSV and Excel (`.xlsx`) and cover trades, fund flows, prices, corporate actions, fee invoices and custodian statements. Day 5 includes a custodian statement with intentional breaks and a corrected version. `backend/samples/embed.go` embeds them into the Go binary, so Go tests and the mock market data provider read them without file paths, and the Playwright spec uploads them from disk.
+
+The fixture funds use the `XVN-*` codes: `XVN-BAL` (open-ended fund), `XVN30-ETF` (ETF) and `XVN-DEMO-CUTOVER` (an open-ended fund migrated in with opening balances). The realistic demo funds (`XIEQF`, `XIBAL`, `XIVN30`, `XIBOND`) are not used in the 5-day tests. See [Fund lineup](/en/reference/funds) and the [5-day sample scenario](/en/guide/five-day-scenario).

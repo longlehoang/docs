@@ -1,0 +1,161 @@
+---
+title: "Alert codes and error codes"
+description: "What each DMR alert (OPEN_RECON_BREAKS, MISSING_FINAL_STATEMENT, PRELIM_RECON_ACTIVE) and each common X-Invest error code means, and how to clear it."
+sidebarTitle: "Alert codes"
+icon: "triangle-alert"
+keywords: ["alert", "OPEN_RECON_BREAKS", "MISSING_FINAL_STATEMENT", "PRELIM_RECON_ACTIVE", "error code", "FOUR_EYES_VIOLATION", "COMPLIANCE_FAIL_BLOCK"]
+---
+
+X-Invest shows two kinds of codes. **Alerts** are warnings about a fund's valuation day that appear at the top of the **DMR Summary** and **Custodian Reconciliation** screens. **Error codes** appear when an action is refused, in the form `CODE: message`. This page lists the three alerts in full and the error codes you are most likely to meet.
+
+## How to read an alert
+
+An alert line looks like this:
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+| Part | Meaning |
+|---|---|
+| `[HIGH]` | Severity. `HIGH` alerts show in red, `WARN` alerts in amber. |
+| `XIBAL` | The fund code. See [Funds](/en/reference/funds). |
+| `(OPEN_RECON_BREAKS)` | The alert type, listed below. |
+| Message | What is wrong and for which [valuation date](/en/reference/glossary#valuation-date). |
+
+X-Invest only raises alerts for funds whose day is in `SHADOW_NAV_DRAFTED` on the date you are looking at: the [Shadow NAV](/en/reference/glossary#shadow-nav) is calculated but the day is not yet locked. On the DMR Summary, the date is the **Report Date**. If no date is given, X-Invest uses the latest valuation date in the system. A fund can show more than one alert at the same time.
+
+## Back-office alerts
+
+<AccordionGroup>
+  <Accordion title="MISSING_FINAL_STATEMENT (HIGH)">
+    **Meaning:** the fund's Shadow NAV for the day is drafted, but no custodian bank statement has been imported for that day, so there is nothing to check it against.
+
+    **Exact trigger:** the fund's day is `SHADOW_NAV_DRAFTED` and there is no active (not `SUPERSEDED`) reconciliation run for that fund and date.
+
+    **Example:** `XIEQF is in SHADOW_NAV_DRAFTED on 2026-11-27 without a custodian statement`
+
+    **Who acts:** Fund Operations.
+
+    **What to do:** open **Custodian Reconciliation**, set **Statement Stage** to **Final Statement**, and import the custodian bank's end-of-day file for that day. See [Custodian reconciliation](/en/guide/custodian-reconciliation).
+
+    **How it clears:** as soon as a statement is imported for the day. If you import a preliminary statement instead, this alert is replaced by `PRELIM_RECON_ACTIVE`.
+  </Accordion>
+  <Accordion title="OPEN_RECON_BREAKS (HIGH)">
+    **Meaning:** the custodian bank's statement was imported and compared line by line with X-Invest. At least one line differs by more than the fund's [tolerance](/en/reference/glossary#tolerance) and has no explanation yet.
+
+    **Exact trigger:** the fund's day is `SHADOW_NAV_DRAFTED` and the active reconciliation run has status `OPEN_BREAKS`.
+
+    **Example:** `XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27`
+
+    **Who acts:** Fund Operations, with the custodian bank if the bank's figure is wrong.
+
+    **What to do:** on **Custodian Reconciliation**, review the rows in **Reconciliation Line-by-Line Comparison** that are out of tolerance, and work out which side is wrong.
+
+    - If X-Invest is wrong (a missing trade, a wrong price, a missing fee), use **Revert to OPEN** on **Daily Valuation**, fix the input, draft the Shadow NAV again and re-import the statement.
+    - If the custodian bank is wrong, use **Export Breaks CSV** to send the differences to the bank, then import the corrected statement when it arrives.
+    - If the difference is understood and accepted, write a **Resolution Note** on the row and select **Save**.
+
+    **How it clears:** when every out-of-tolerance row has a resolution note, the run moves to `PENDING_APPROVAL` and the alert disappears. Importing a corrected statement with no out-of-tolerance rows also clears it. A compliance checker can then lock the day.
+  </Accordion>
+  <Accordion title="PRELIM_RECON_ACTIVE (WARN)">
+    **Meaning:** the day is reconciled against a preliminary custodian statement. A day cannot be locked on a preliminary statement.
+
+    **Exact trigger:** the fund's day is `SHADOW_NAV_DRAFTED` and the active reconciliation run has statement stage `PRELIM`.
+
+    **Example:** `XIEQF has active PRELIM reconciliation on 2026-11-27; upload FINAL statement before locking`
+
+    **Who acts:** Fund Operations.
+
+    **What to do:** when the custodian bank sends its final statement, import it on **Custodian Reconciliation** with **Statement Stage** set to **Final Statement**. The final import replaces the preliminary run.
+
+    **How it clears:** when a `FINAL` statement becomes the active reconciliation run.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  An alert never blocks work by itself. What blocks the lock is the underlying state: the **Checker: Approve & Lock Day** action needs a `FINAL` reconciliation in `PENDING_APPROVAL`. See [Statuses](/en/reference/statuses).
+</Note>
+
+## Error codes
+
+When X-Invest refuses an action, the screen shows the code and a message, for example `FOUR_EYES_VIOLATION: approver must differ from creator`. The tables below cover the codes users meet most often, grouped by area. Codes not listed here usually name the field that is wrong (for example `INVALID_DATE` or `INVALID_PRICE`); correct that field and try again.
+
+### Sign-in and permissions
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `INVALID_CREDENTIALS` | The email or password is wrong. | Check both and try again. |
+| `RATE_LIMITED` | Too many failed sign-in attempts. | Wait and try again later. |
+| `INVALID_TOTP` | The 6-digit authenticator code is wrong or was already used. | Enter the current code from your authenticator app. |
+| `MFA_REQUIRED` | Your account requires the authenticator code before you can continue. | Complete the code step. |
+| `SESSION_EXPIRED`, `SESSION_IDLE_EXPIRED` | Your session ended or was idle too long. | Sign in again. |
+| `UNAUTHORIZED` | You are not signed in. | Sign in again. |
+| `FORBIDDEN` | Your role is not allowed to do this action. | Ask a user with the right role. See [Roles and approvals](/en/get-started/roles-and-approvals). |
+| `FOUR_EYES_VIOLATION` | You are trying to approve something you created yourself, or to lock a day you drafted or reconciled. | Another user with the checker role must approve it. |
+| `WEAK_PASSWORD` | The new password is too short. | Use at least 12 characters. |
+
+### Valuation day
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `FUND_NOT_ONBOARDED` | The fund has no locked Day-0 baseline yet. | Complete onboarding first. |
+| `NON_BUSINESS_DAY` | The date is not a Vietnam trading day. | Pick a business day. |
+| `OPEN_DAY_EXISTS` | Another day for this fund is still `OPEN` or `SHADOW_NAV_DRAFTED`. | Lock that day first. |
+| `INVALID_DAY_SEQUENCE` | The date is not the next business day after the latest locked day. | Open the expected next business day. |
+| `DAY_NOT_OPEN`, `DATE_NOT_OPEN`, `NO_OPEN_DAY` | The action needs the day to be `OPEN`. | Open the day, or revert a drafted day to `OPEN`. |
+| `PENDING_APPROVALS_EXIST` | Items are still waiting for approval on this day. | Approve or reject them, then draft again. |
+| `CONFIRM_ZERO_TRADES_REQUIRED`, `CONFIRM_ZERO_FLOWS_REQUIRED` | The day has no trades or no fund flows, and you have not confirmed that. | Tick **Confirm Zero Trades** or **Confirm Zero Flows** if that is correct. |
+| `MISSING_QUOTES` | Some holdings have no price for the day. | Import the missing prices, or use **Request Override** on **Daily Valuation**. |
+| `NOT_DRAFTED` | The action needs the day to be `SHADOW_NAV_DRAFTED`. | Draft the Shadow NAV first. |
+
+### Reconciliation and lock
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `RECONCILIATION_REQUIRED` | No custodian statement has been imported for the day. | Import the statement. |
+| `PRELIM_RECON_NOT_LOCKABLE` | The active statement is preliminary. | Import the final statement. |
+| `RECONCILIATION_NOT_READY` | The reconciliation is not in `PENDING_APPROVAL` (usually `OPEN_BREAKS`). | Resolve or explain the breaks. |
+| `RECON_DATE_MISMATCH`, `RECON_FUND_MISMATCH` | The statement is for another date or another fund. | Import the right file. |
+| `STATEMENT_VALIDATION_FAILED` | The file failed a pre-check (wrong fund or date, totals that do not add up, or a changed layout). | Use **Validate File (Pre-Check)** to see the findings. |
+| `PROFILE_REQUIRED`, `PROFILE_NOT_APPROVED` | An `.xlsx` statement needs an approved custodian mapping profile. | Select or approve a profile. |
+| `FINAL_RECON_EXISTS` | You tried to import a preliminary statement over a final one. | Import a final statement instead. |
+| `DUPLICATE_STATEMENT` | This exact file is already the active run. | No action needed, or import the corrected file. |
+| `RECONCILIATION_IMMUTABLE` | The run is already `RECONCILED` or `SUPERSEDED`. | Notes can only be added to the active run. |
+
+### Orders, trades and compliance
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `COMPLIANCE_FAIL_BLOCK` | A hard Circular 98 rule blocks the order. | Change the order. See [Compliance rules](/en/reference/compliance-rules). |
+| `OVERRIDE_REQUIRED` | The order has a soft warning without an approved override. | Request an override with a reason; a checker approves it. |
+| `NOT_OVERRIDABLE` | Only `WARN` results can be overridden. | Change the order instead. |
+| `INVALID_LOT_SIZE` | The quantity is not a multiple of the board lot. | Round to the lot size. |
+| `PRICE_BAND_VIOLATION` | The limit price is outside the daily price band. | Use a price inside the band. |
+| `INSUFFICIENT_TRADABLE_SHARES` | The sale is larger than the tradable quantity. | Reduce the quantity. Pending and unsettled shares cannot be sold. |
+| `TRADE_DATE_NOT_OPEN` | A broker trade's date is not the fund's open day. | Import trades on their trade date. |
+| `ORDER_NOT_FOUND`, `ORDER_NOT_FILLABLE`, `OVERFILL` | A fill does not match an approved order, or exceeds its remaining quantity. | Check the order reference and quantity in the file. |
+| `DUPLICATE_BROKER_TRADE_REF`, `DUPLICATE_CLIENT_ORDER_REF` | The reference is already used. | Use a unique reference. |
+
+### Imports
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `MISSING_COLUMN` | A required column is missing. | Check the header against [Import files](/en/reference/import-files). |
+| `EMPTY_FILE` | The file has no data rows. | Check you picked the right file. |
+| `UNKNOWN_TICKER`, `UNKNOWN_SECURITY` | A ticker is not in the security master. | Add the security first, or fix the ticker. |
+| `FILE_TOO_LARGE`, `ROW_LIMIT_EXCEEDED` | The file is over 10 MB or 10,000 rows. | Split the file. |
+| `LEGACY_XLS_UNSUPPORTED`, `UNSUPPORTED_FILE_TYPE` | Only `.csv` and `.xlsx` are accepted. | Save as `.csv` or `.xlsx`. |
+| `BATCH_NOT_STAGED` | The batch was already committed or rejected. | Upload a new file. |
+| `FORWARD_NAVPS_MISMATCH`, `MISSING_LOCKED_DEALING_NAVPS` | A fund flow's `applied_navps` does not equal the locked NAVPS of its dealing date. | Use the locked NAVPS of the dealing date. |
+| `UNIT_MISMATCH` | For an OEF flow, units do not equal cash divided by NAVPS. | Recalculate `units_delta`. |
+| `DUPLICATE_FILE` | The same fee invoice file was already uploaded. | Reject the earlier batch first. |
+
+### Periods and adjustments
+
+| Code | Meaning | What to do |
+|---|---|---|
+| `PERIOD_LOCKED` | The adjustment targets a month that is already locked. | Book it in an open period. |
+| `PERIOD_DAYS_NOT_LOCKED` | Some business days up to the period end are not locked yet. | Lock every day of the period first. |
+| `LIFO_VIOLATION` | Reversals must undo the latest manual entry first. | Reverse the newer entry first. |
+| `REASON_REQUIRED` | A reason is mandatory for this action. | Enter a reason. |

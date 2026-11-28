@@ -1,0 +1,94 @@
+---
+title: "Đăng nhập, bật xác thực hai bước và làm quen giao diện"
+description: "Cách đăng nhập X-Invest, bật mã xác thực TOTP, dùng ô chọn quỹ và ngày định giá, đổi mật khẩu và đăng xuất an toàn khi chuyển vai trò."
+sidebarTitle: "Đăng nhập"
+icon: "log-in"
+keywords: ["đăng nhập", "TOTP", "MFA", "xác thực hai bước", "mật khẩu", "chọn quỹ", "ngày định giá", "đăng xuất"]
+---
+
+Bạn đăng nhập X-Invest bằng email và mật khẩu, cộng thêm mã 6 chữ số từ ứng dụng xác thực nếu tài khoản của bạn đã bật xác thực hai bước (TOTP). Sau khi đăng nhập, hai ô chọn ở đầu trang là **Fund** và **Valuation Date** quyết định mọi màn hình hiển thị quỹ nào và ngày nào. Trang này hướng dẫn đăng nhập, bật xác thực hai bước, thanh tiêu đề và đăng xuất.
+
+<Info>
+Quản trị viên cấp cho bạn email và mật khẩu ban đầu. X-Invest không cho phép tự đăng ký tài khoản.
+</Info>
+
+## Đăng nhập
+
+<Steps>
+  <Step title="Mở X-Invest">
+    Mở địa chỉ X-Invest mà quản trị viên đã gửi. Nếu bạn chưa đăng nhập, X-Invest mở trang đăng nhập.
+  </Step>
+  <Step title="Nhập thông tin đăng nhập">
+    Nhập **Email** và **Password**. Nếu tài khoản dùng xác thực hai bước, bạn có thể nhập luôn mã hiện tại vào ô **TOTP Code (if MFA enabled)**.
+  </Step>
+  <Step title="Chọn Sign In">
+    Chọn **Sign In**. Nếu tài khoản dùng xác thực hai bước và bạn để trống mã, X-Invest hỏi mã ở bước thứ hai: nhập mã vào ô **Authenticator Code** và chọn **Verify TOTP**. Chọn **Cancel** để quay lại.
+  </Step>
+  <Step title="Bắt đầu ở màn hình mặc định">
+    X-Invest mở màn hình ứng với vai trò của bạn. Xem bảng bên dưới.
+  </Step>
+</Steps>
+
+| Vai trò | Màn hình mặc định |
+| --- | --- |
+| `PORTFOLIO_MANAGER` | **Portfolio & Orders** |
+| `FUND_OPERATIONS` | **Daily Valuation** |
+| `COMPLIANCE_CHECKER` | **Custodian Reconciliation** |
+| `ADMIN` | **Governance & Admin** |
+
+### Quy tắc đăng nhập
+
+- Sau 10 lần đăng nhập sai trong 5 phút với cùng email từ cùng địa chỉ mạng, hệ thống từ chối với mã `RATE_LIMITED`. Hãy chờ vài phút rồi thử lại.
+- Mỗi mã xác thực chỉ dùng được một lần. Nếu dùng lại, X-Invest từ chối với mã `INVALID_TOTP`. Hãy chờ mã tiếp theo.
+- Phiên đăng nhập kết thúc sau 12 giờ, hoặc sau 4 giờ không thao tác. Khi đó bạn quay về trang đăng nhập.
+
+## Bật xác thực hai bước (TOTP)
+
+Xác thực hai bước thêm mã 6 chữ số từ ứng dụng xác thực trên điện thoại vào mỗi lần đăng nhập.
+
+<Steps>
+  <Step title="Mở Account Security">
+    Chọn nút tròn có chữ viết tắt tên bạn ở góc trên bên phải, rồi chọn **Account Security**.
+  </Step>
+  <Step title="Tạo mã bí mật">
+    Ở mục **Two-Factor TOTP**, nhập mật khẩu hiện tại và chọn **Generate New TOTP Secret**. Nếu xác thực hai bước đã bật, X-Invest hỏi thêm mã hiện tại trước khi thay mã bí mật cũ.
+  </Step>
+  <Step title="Thêm vào ứng dụng xác thực">
+    X-Invest hiện **Secret** và **URI**. Thêm mã bí mật vào ứng dụng xác thực của bạn.
+  </Step>
+  <Step title="Xác nhận">
+    Nhập mã 6 chữ số mà ứng dụng hiện ra và chọn **Confirm & Activate TOTP**. Tiêu đề đổi thành **Two-Factor TOTP (Enabled)**.
+  </Step>
+</Steps>
+
+<Warning>
+Nếu mất ứng dụng xác thực, bạn không đăng nhập được. Hãy nhờ người dùng có vai trò `ADMIN` chọn **Reset TOTP** cho tài khoản của bạn trên màn hình quản trị.
+</Warning>
+
+## Đổi mật khẩu
+
+Trong **Account Security**, ở mục **Change Password (min 12 chars)**, nhập mật khẩu hiện tại và mật khẩu mới dài ít nhất 12 ký tự, rồi chọn **Update Password**. X-Invest đăng xuất mọi phiên của tài khoản, kể cả phiên hiện tại. Hãy đăng nhập lại bằng mật khẩu mới.
+
+## Thanh tiêu đề
+
+Mọi màn hình, trừ màn hình quản trị, dùng chung một thanh tiêu đề.
+
+| Thành phần | Chức năng |
+| --- | --- |
+| **Fund** | Chọn quỹ bạn đang làm việc. Mỗi mục hiện mã quỹ và loại quỹ, ví dụ `XIEQF (OEF)`. Mọi màn hình làm theo lựa chọn này. |
+| **Valuation Date** | Chọn ngày làm việc bạn đang thao tác. Sau khi đăng nhập, ô này bắt đầu ở ngày gần nhất mà có quỹ đã mở. |
+| Nút chữ viết tắt | Mở menu có tên, email và vai trò của bạn, cùng **Account Security** và **Sign Out**. |
+
+Thanh điều hướng bên dưới thanh tiêu đề liệt kê các màn hình. Xem [Giới thiệu](/vi) để biết chức năng từng màn hình. Người dùng có vai trò `ADMIN` không thấy ô chọn quỹ và ngày, và thanh điều hướng chỉ có **Governance & Admin**.
+
+<Tip>
+Nếu một màn hình trống hoặc hiện trạng thái không như mong đợi, hãy kiểm tra ô **Fund** và **Valuation Date** trước tiên. Phần lớn câu hỏi "mất dữ liệu" xuất phát từ việc xem nhầm quỹ hoặc nhầm ngày.
+</Tip>
+
+## Đăng xuất
+
+Chọn nút chữ viết tắt, rồi **Sign Out**. Hãy đăng xuất trước khi giao máy cho người khác, và khi chuyển giữa tài khoản maker và tài khoản checker lúc kiểm thử.
+
+## Tài khoản demo cục bộ
+
+Bản cài cục bộ hoặc bản kiểm thử có nạp dữ liệu demo có một tài khoản cho mỗi vai trò: `pm@xinvest.local`, `ops@xinvest.local`, `checker@xinvest.local` và `admin@xinvest.local`. Hãy hỏi quản trị viên hoặc đội kỹ thuật để lấy mật khẩu. Không bao giờ dùng tài khoản demo trên hệ thống chứa dữ liệu quỹ thật.

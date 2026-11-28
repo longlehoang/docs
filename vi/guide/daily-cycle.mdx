@@ -1,0 +1,250 @@
+---
+title: "Chu trình định giá hằng ngày, từ mở ngày đến khóa ngày"
+description: "Theo một quỹ qua một ngày làm việc trong X-Invest: mở ngày, nạp dữ liệu, tính nháp Shadow NAV, đối chiếu với ngân hàng lưu ký và khóa kết quả."
+sidebarTitle: "Chu trình hằng ngày"
+icon: "refresh-cw"
+keywords: ["chu trình hằng ngày", "ngày định giá", "OPEN", "SHADOW_NAV_DRAFTED", "LOCKED", "khóa ngày", "hoàn nguyên", "pipeline"]
+---
+
+Trong X-Invest, mỗi quỹ có một ngày định giá cho mỗi ngày làm việc, và ngày đó đi qua ba trạng thái: `OPEN`, `SHADOW_NAV_DRAFTED` và `LOCKED`. Nhân viên vận hành quỹ mở ngày và tính nháp giá trị quỹ, sao kê của ngân hàng lưu ký được đối chiếu với giá trị đó, và một người kiểm soát độc lập khóa kết quả để không ai sửa được nữa. Trang này giải thích từng trạng thái, ai chuyển ngày sang bước tiếp theo và điều kiện cần ở mỗi bước.
+
+## Ba trạng thái
+
+Trước khi có người mở, một ngày chưa có bản ghi nào. Các màn hình hiển thị trường hợp này là `NOT_OPENED`.
+
+| Trạng thái | Ý nghĩa | Ai chuyển sang bước tiếp |
+| --- | --- | --- |
+| `NOT_OPENED` | Chưa ai bắt đầu ngày này cho quỹ. | Ops chọn **Open Valuation Day**. |
+| `OPEN` | Ngày đang diễn ra. Giá, giao dịch, dòng tiền chứng chỉ quỹ và điều chỉnh đang được nạp. | Ops chọn **Draft Valuation**. |
+| `SHADOW_NAV_DRAFTED` | X-Invest đã tính nháp Shadow NAV (giá trị quỹ do công ty tự tính). Ngày đang chờ sao kê lưu ký và checker. | Checker khóa ngày, hoặc Ops đưa về `OPEN`. |
+| `LOCKED` | Checker đã duyệt ngày. Snapshot Shadow NAV là bản cuối cùng, không sửa hay xóa được. | Không ai. Ngày làm việc tiếp theo giờ có thể mở. |
+
+Các thuật ngữ như Shadow NAV, trích trước và sai lệch được giải thích trong [Bảng thuật ngữ](/vi/reference/glossary).
+
+## Đi qua từng bước của một ngày
+
+Chọn một bước, hoặc dùng **Quay lại** và **Tiếp**.
+
+<DailyCycleSteps />
+
+<Visibility for="agents">
+
+| Bước | Trạng thái sau bước | Ai | Màn hình | Điều gì xảy ra |
+| --- | --- | --- | --- | --- |
+| 1. Mở ngày | `OPEN` | Vận hành quỹ | Daily Valuation | Mở ngày T, tất toán giao dịch, coupon, tiền gửi và dòng tiền đến hạn, áp dụng sự kiện quyền đã đến ngày không hưởng quyền. |
+| 2. Nạp dữ liệu trong ngày | `OPEN` | Vận hành quỹ, quản lý danh mục, checker | Market Data & Imports, Portfolio & Orders, Daily Valuation | Xác nhận giá và định giá trái phiếu, nhập giao dịch khớp và dòng tiền, duyệt hết các yêu cầu đang chờ. |
+| 3. Tính nháp Shadow NAV | `SHADOW_NAV_DRAFTED` | Vận hành quỹ | Daily Valuation | Ghi các khoản trích trước trong ngày và lưu snapshot DRAFT gồm GAV, nợ phải trả, NAV, số đơn vị quỹ và NAVPS. |
+| 4. Đối chiếu với lưu ký | `SHADOW_NAV_DRAFTED` | Vận hành quỹ | Custodian Reconciliation | Nhập sao kê lưu ký, liệt kê sai lệch, đặt trạng thái đối chiếu là OPEN_BREAKS hoặc PENDING_APPROVAL. |
+| 5. Sửa lỗi nội bộ (chỉ khi cần) | `OPEN` | Vận hành quỹ | Daily Valuation | Revert to OPEN đảo các khoản trích trước nháp, thay thế snapshot nháp và phiên đối chiếu. |
+| 6. Duyệt và khóa | `LOCKED` | Kiểm soát tuân thủ | Custodian Reconciliation hoặc Daily Valuation | Khóa snapshot, đánh dấu đối chiếu RECONCILED và ngày LOCKED. |
+
+</Visibility>
+
+## Bước 1: mở ngày
+
+Ops chọn quỹ và ngày trên thanh tiêu đề, vào **Daily Valuation** và chọn **Open Valuation Day**. X-Invest từ chối mở ngày khi:
+
+- ngày đó không phải ngày làm việc trong lịch giao dịch (`NON_BUSINESS_DAY`);
+- quỹ còn một ngày khác đang `OPEN` hoặc `SHADOW_NAV_DRAFTED` (`OPEN_DAY_EXISTS`);
+- quỹ chưa hoàn tất khởi tạo với một ngày đầu kỳ đã khóa (`FUND_NOT_ONBOARDED`);
+- ngày đó không phải ngày làm việc kế tiếp sau ngày đã khóa gần nhất (`INVALID_DAY_SEQUENCE`). Các ngày phải được mở theo thứ tự, không bỏ cách.
+
+Khi ngày được mở, X-Invest tự động:
+
+1. tất toán các giao dịch đã đến ngày thanh toán;
+2. ghi nhận coupon trái phiếu và trái phiếu đáo hạn đến hạn;
+3. tất toán tiền gửi có kỳ hạn đến hạn và thực hiện các lần gia hạn đã lên lịch;
+4. tất toán các dòng tiền mua và bán chứng chỉ quỹ đến hạn;
+5. áp dụng sự kiện quyền đã đến ngày không hưởng quyền, và xử lý các khoản nộp tiền quyền mua và chứng khoán về tài khoản đến hạn.
+
+## Bước 2: nạp dữ liệu trong ngày
+
+Trong khi ngày đang `OPEN`, cả nhóm đưa vào mọi thứ ảnh hưởng đến giá trị quỹ:
+
+- Ops nhập và xác nhận giá cổ phiếu cuối ngày và định giá trái phiếu trên **Market Data & Imports**. Xem [Dữ liệu thị trường và nhập file](/vi/guide/ingestion).
+- PM gửi lệnh và checker duyệt trên **Portfolio & Orders**. Sau đó Ops nhập giao dịch đã khớp từ công ty chứng khoán. Xem [Danh mục và lệnh](/vi/guide/portfolio-and-rebalance).
+- Ops nhập hoặc thêm lệnh mua và bán chứng chỉ quỹ trong ngày (dòng tiền chứng chỉ quỹ).
+- Ops đề xuất sửa giá, đảo bút toán hoặc điều chỉnh kỳ trước khi cần, và checker duyệt trên **Daily Valuation**. Xem [Shadow NAV hằng ngày](/vi/guide/daily-shadow-nav).
+
+## Bước 3: tính nháp Shadow NAV
+
+Trên **Daily Valuation**, Ops chọn **Draft Valuation**. Nếu trong ngày quỹ không có giao dịch hoặc không có dòng tiền chứng chỉ quỹ, Ops tích trước ô **Confirm Zero Trades** hoặc **Confirm Zero Flows**, để "không có gì xảy ra" là một xác nhận có chủ ý, không phải một lần quên nhập file.
+
+X-Invest từ chối tính nháp khi:
+
+| Mã | Lý do |
+| --- | --- |
+| `DAY_NOT_OPEN` | Ngày không ở trạng thái `OPEN`. |
+| `PENDING_APPROVALS_EXIST` | Quỹ còn mục chờ checker: giao dịch thủ công, sửa giá, tiền gửi có kỳ hạn, bầu chọn sự kiện quyền, đảo bút toán, quyết toán phí, điều chỉnh kỳ trước, phong tỏa cổ phiếu hoặc hoàn phí. |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | Ngày không có giao dịch nào và ô **Confirm Zero Trades** chưa được tích. |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | Ngày không có dòng tiền nào và ô **Confirm Zero Flows** chưa được tích. |
+| `MISSING_QUOTES` | Một hoặc nhiều chứng khoán đang nắm giữ chưa có giá định giá trong ngày. Thông báo liệt kê các mã đó. |
+| `ZERO_OUTSTANDING_UNITS` | Quỹ không có đơn vị quỹ đang lưu hành. |
+
+Khi tính nháp thành công, X-Invest ghi các khoản trích trước lãi và phí trong ngày, và lưu một snapshot nháp gồm **GAV (VND)**, **Total Liabilities (VND)**, **NAV (VND)**, **Outstanding Units** và **NAVPS (VND)**. Ngày chuyển sang `SHADOW_NAV_DRAFTED`.
+
+## Bước 4: đối chiếu với ngân hàng lưu ký
+
+Trên **Custodian Reconciliation**, Ops nhập sao kê cuối ngày của ngân hàng lưu ký cho cùng quỹ và cùng ngày. Ngày phải đang ở `SHADOW_NAV_DRAFTED`. Ops chọn **Statement Stage**:
+
+- **Final Statement** (`FINAL`): số liệu cuối cùng của ngân hàng. Chỉ sao kê chính thức mới dẫn đến khóa ngày.
+- **Preliminary Statement** (`PRELIM`): bản sơ bộ, hữu ích để phát hiện vấn đề trước khi có file chính thức. Bản sơ bộ không thay thế được một bản chính thức đang hiệu lực.
+
+X-Invest so sánh tiền, danh mục, phí trích trước, GAV, nợ phải trả, NAV, số đơn vị quỹ đang lưu hành và NAVPS. Mỗi chênh lệch là một sai lệch (break), và mỗi sai lệch hoặc nằm trong dung sai của quỹ, hoặc vượt dung sai. Phiên đối chiếu có một trong hai trạng thái:
+
+- `OPEN_BREAKS`: còn ít nhất một sai lệch vượt dung sai chưa có ghi chú giải trình. Chưa thể khóa ngày.
+- `PENDING_APPROVAL`: mọi chênh lệch đều nằm trong dung sai, hoặc mọi sai lệch vượt dung sai đều đã có ghi chú giải trình. Checker có thể khóa.
+
+Khi ghi chú giải trình cho sai lệch cuối cùng chưa giải thích, trạng thái tự chuyển từ `OPEN_BREAKS` sang `PENDING_APPROVAL`. Nếu ngân hàng gửi file đã sửa, việc nhập file đó thay thế phiên trước, và phiên trước chuyển sang `SUPERSEDED`. Xem [Đối chiếu lưu ký](/vi/guide/custodian-reconciliation).
+
+## Bước 5: đưa về OPEN khi lỗi thuộc về bạn
+
+Nếu một sai lệch cho thấy dữ liệu của chính X-Invest bị sai (thiếu giao dịch, sai giá, quên phí), Ops nhập lý do và chọn **Revert to OPEN** trên **Daily Valuation**. Khi đó X-Invest:
+
+- đảo các bút toán trích trước của bản nháp;
+- đánh dấu snapshot nháp, phiên đối chiếu đang hiệu lực và các lần sửa giá trong ngày là đã bị thay thế;
+- bỏ tích ô **Confirm Zero Trades** và **Confirm Zero Flows**.
+
+Sửa dữ liệu, tính nháp lại, và nhập lại sao kê lưu ký.
+
+<Warning>
+Hoàn nguyên chỉ áp dụng cho ngày đang `SHADOW_NAV_DRAFTED`. Ngày đã `LOCKED` không thể hoàn nguyên. Điều chỉnh cho một ngày đã khóa được ghi bằng điều chỉnh kỳ trước vào một ngày mở sau đó.
+</Warning>
+
+## Bước 6: duyệt và khóa
+
+Checker chọn **Checker: Approve & Lock Day** trên **Custodian Reconciliation**, hoặc **Checker: Lock Day** trên **Daily Valuation**. X-Invest chỉ khóa khi mọi điều kiện sau đều đúng:
+
+| Điều kiện | Mã lỗi nếu không đạt |
+| --- | --- |
+| Ngày đang `SHADOW_NAV_DRAFTED`. | `NOT_DRAFTED` |
+| Đã có snapshot nháp. | `NO_DRAFT_SNAPSHOT` |
+| Đã nhập sao kê lưu ký. | `RECONCILIATION_REQUIRED` |
+| Sao kê là bản chính thức, không phải bản sơ bộ. | `PRELIM_RECON_NOT_LOCKABLE` |
+| Trạng thái đối chiếu là `PENDING_APPROVAL`. | `RECONCILIATION_NOT_READY` |
+| Checker không phải người tính nháp NAV và không phải người nhập sao kê. | `FOUR_EYES_VIOLATION` |
+
+Khi khóa thành công, snapshot chuyển sang `LOCKED`, phiên đối chiếu chuyển sang `RECONCILED` và ngày chuyển sang `LOCKED`. Quỹ giờ có thể mở ngày làm việc tiếp theo.
+
+## Một ngày điển hình
+
+<Note>
+Các mốc giờ này lấy từ thiết kế của X-Invest, không phải cấu hình trong hệ thống. X-Invest không bắt buộc theo các mốc này. Mọi giờ đều là giờ Việt Nam (ICT, UTC+7).
+</Note>
+
+| Giờ (ICT) | Việc thường diễn ra |
+| --- | --- |
+| 08:30 đến 09:00 | Ops mở ngày và nhập tổng lệnh mua và bán chứng chỉ quỹ trong ngày, để PM thấy tiền có thể giải ngân hôm nay. |
+| 09:00 đến 14:45 | Trong giờ giao dịch, PM kiểm tra tuân thủ, gửi lệnh, checker duyệt, và lệnh đã duyệt được gửi sang công ty chứng khoán. |
+| 15:00 đến 17:30 | Sau giờ đóng cửa, Ops nhập giao dịch khớp và giá cuối ngày, tính nháp Shadow NAV, nhập sao kê lưu ký, xử lý sai lệch, và checker khóa ngày. |
+
+## Theo dõi vấn đề
+
+[Báo cáo DMR](/vi/guide/dmr-summary) hiện cảnh báo cho mỗi quỹ có ngày đã tính nháp nhưng chưa sẵn sàng để khóa. Các trang tra cứu [Mã cảnh báo](/vi/reference/alert-codes) và [Trạng thái](/vi/reference/statuses) liệt kê mọi mã trên trang này.
+
+export const DailyCycleSteps = () => {
+  const steps = [
+    {
+      title: "Mở ngày",
+      state: "OPEN",
+      who: "Vận hành quỹ",
+      screen: "Daily Valuation",
+      detail: "Chọn Open Valuation Day. X-Invest tất toán giao dịch, coupon, tiền gửi và dòng tiền đến hạn hôm nay, và áp dụng sự kiện quyền đã đến ngày không hưởng quyền. Các ngày được mở đúng thứ tự, mỗi lần một ngày làm việc sau ngày đã khóa gần nhất."
+    },
+    {
+      title: "Nạp dữ liệu",
+      state: "OPEN",
+      who: "Ops, quản lý danh mục, checker",
+      screen: "Market Data & Imports, Portfolio & Orders",
+      detail: "Xác nhận giá cuối ngày và định giá trái phiếu, nhập giao dịch khớp và dòng tiền chứng chỉ quỹ, và nhờ checker xử lý hết các mục đang chờ duyệt của quỹ."
+    },
+    {
+      title: "Tính nháp Shadow NAV",
+      state: "SHADOW_NAV_DRAFTED",
+      who: "Vận hành quỹ",
+      screen: "Daily Valuation",
+      detail: "Tích Confirm Zero Trades hoặc Confirm Zero Flows nếu không có gì xảy ra, rồi chọn Draft Valuation. X-Invest ghi các khoản trích trước và lưu snapshot nháp: GAV, nợ phải trả, NAV, số đơn vị quỹ và NAVPS."
+    },
+    {
+      title: "Đối chiếu",
+      state: "SHADOW_NAV_DRAFTED",
+      who: "Vận hành quỹ",
+      screen: "Custodian Reconciliation",
+      detail: "Nhập sao kê lưu ký. Sai lệch vượt dung sai chưa có ghi chú giải trình cho trạng thái OPEN_BREAKS. Khi mọi sai lệch nằm trong dung sai hoặc đã được giải trình, trạng thái chuyển sang PENDING_APPROVAL."
+    },
+    {
+      title: "Hoàn nguyên nếu cần",
+      state: "OPEN",
+      who: "Vận hành quỹ",
+      screen: "Daily Valuation",
+      detail: "Chỉ khi dữ liệu của chính X-Invest bị sai: nhập lý do và chọn Revert to OPEN. Các khoản trích trước nháp bị đảo, snapshot nháp và phiên đối chiếu bị thay thế. Sửa dữ liệu rồi tính nháp lại."
+    },
+    {
+      title: "Duyệt và khóa",
+      state: "LOCKED",
+      who: "Kiểm soát tuân thủ",
+      screen: "Custodian Reconciliation",
+      detail: "Chọn Checker: Approve & Lock Day. Cần sao kê FINAL với trạng thái PENDING_APPROVAL, và checker không phải người tính nháp NAV hay người nhập sao kê. Ngày và snapshot chuyển sang LOCKED vĩnh viễn."
+    }
+  ];
+  const stateColor = {
+    OPEN: "#3b82f6",
+    SHADOW_NAV_DRAFTED: "#d97706",
+    LOCKED: "#16a34a"
+  };
+  const [active, setActive] = useState(0);
+  const step = steps[active];
+  const navButton = {
+    padding: "6px 12px",
+    borderRadius: 8,
+    border: "1px solid rgba(127,127,127,.35)",
+    background: "transparent",
+    color: "inherit",
+    font: "inherit",
+    cursor: "pointer"
+  };
+  return (
+    <div className="not-prose" style={{ border: "1px solid rgba(127,127,127,.25)", borderRadius: 12, padding: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
+        {steps.map((s, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setActive(i)}
+            aria-pressed={i === active}
+            style={{
+              textAlign: "left",
+              padding: 10,
+              borderRadius: 8,
+              font: "inherit",
+              color: "inherit",
+              cursor: "pointer",
+              minWidth: 0,
+              border: i === active ? "2px solid " + stateColor[s.state] : "1px solid rgba(127,127,127,.3)",
+              background: i === active ? "rgba(127,127,127,.10)" : "transparent",
+              opacity: i > active ? 0.6 : 1
+            }}
+          >
+            <div style={{ fontSize: 12, opacity: 0.7 }}>Bước {i + 1}</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{s.title}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span style={{ fontSize: 13, opacity: 0.75 }}>Trạng thái sau bước này:</span>
+        <span style={{ fontFamily: "monospace", fontSize: 13, padding: "2px 8px", borderRadius: 6, border: "1px solid " + stateColor[step.state], color: stateColor[step.state] }}>
+          {step.state}
+        </span>
+      </div>
+      <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8, fontSize: 14 }}>
+        <div style={{ minWidth: 0 }}><span style={{ opacity: 0.7 }}>Ai: </span><strong>{step.who}</strong></div>
+        <div style={{ minWidth: 0 }}><span style={{ opacity: 0.7 }}>Màn hình: </span><strong>{step.screen}</strong></div>
+      </div>
+      <p style={{ margin: "12px 0", fontSize: 14, lineHeight: 1.6 }}>{step.detail}</p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" style={navButton} disabled={active === 0} onClick={() => setActive(active - 1)}>Quay lại</button>
+        <button type="button" style={navButton} disabled={active === steps.length - 1} onClick={() => setActive(active + 1)}>Tiếp</button>
+      </div>
+    </div>
+  );
+};

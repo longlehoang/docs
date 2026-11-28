@@ -1,0 +1,120 @@
+---
+title: "Xử lý các lỗi và bước bị chặn thường gặp trong X-Invest"
+description: "Cách xử lý các lỗi và nút bị khóa mà người dùng X-Invest hay gặp: dải cảnh báo, lỗi kiểm soát 4 mắt, đăng nhập, file bị từ chối, lệnh và ngày bị chặn."
+sidebarTitle: "Xử lý sự cố"
+icon: "life-buoy"
+keywords: ["xử lý sự cố", "lỗi", "FOUR_EYES_VIOLATION", "EMPTY_FILE", "INVALID_DATE", "COMPLIANCE_FAIL_BLOCK", "khóa ngày", "PENDING_APPROVALS_EXIST", "RATE_LIMITED"]
+---
+
+Khi X-Invest từ chối một thao tác, hệ thống hiện một thông báo màu đỏ dạng `MÃ: giải thích`, ví dụ `FOUR_EYES_VIOLATION: checker cannot approve own order`. Mã lỗi cho bạn biết điều gì đã sai. Trang này nhóm các mã lỗi và bước bị chặn mà bạn dễ gặp nhất theo những gì bạn thấy trên màn hình, kèm nguyên nhân, cách xử lý và người cần làm.
+
+<Tip>
+Trước tiên, hãy kiểm tra ô **Fund** và **Valuation Date** trên thanh tiêu đề. Nhiều bất ngờ xuất phát từ việc làm nhầm quỹ hoặc nhầm ngày.
+</Tip>
+
+## Dải cảnh báo màu đỏ trên báo cáo DMR
+
+**Bạn thấy:** `[HIGH] ... (MISSING_FINAL_STATEMENT)` hoặc `[HIGH] ... (OPEN_RECON_BREAKS)` phía trên bảng quỹ.
+
+**Nguyên nhân:** Ngày của quỹ đã được tính nháp nhưng hoặc chưa nhập sao kê lưu ký, hoặc sao kê đã nhập có chênh lệch vượt dung sai mà chưa ai giải trình.
+
+**Cách xử lý:** Làm theo các bước trong [Đọc báo cáo DMR](/vi/guide/dmr-summary), mục "Ba loại cảnh báo". **Ai:** vận hành quỹ, sau đó checker khóa ngày.
+
+## FOUR_EYES_VIOLATION, hoặc nút Approve không hoạt động
+
+**Bạn thấy:** `FOUR_EYES_VIOLATION` với thông điệp như "approver must differ from creator", hoặc bạn không tìm thấy nút **Approve**.
+
+**Nguyên nhân:** Bạn đang duyệt thứ do chính bạn tạo, hoặc vai trò của bạn không phải `COMPLIANCE_CHECKER`. Khi khóa ngày, checker còn phải khác người tính nháp Shadow NAV và người nhập sao kê lưu ký.
+
+**Cách xử lý:** Đăng xuất và để một người dùng khác có vai trò `COMPLIANCE_CHECKER` duyệt. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals). **Ai:** checker.
+
+## Màn hình đưa bạn quay lại, hoặc bạn thấy FORBIDDEN
+
+**Nguyên nhân:** Vai trò của bạn không được dùng màn hình hoặc thao tác đó. Ví dụ, người dùng `ADMIN` chỉ mở được màn hình quản trị, và chỉ `FUND_OPERATIONS` mới nhập được file.
+
+**Cách xử lý:** Nhờ người có vai trò phù hợp, hoặc báo quản trị viên nếu vai trò của bạn bị cấu hình sai. **Ai:** người có vai trò phù hợp.
+
+## Bạn không đăng nhập được
+
+| Mã | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `INVALID_CREDENTIALS` | Sai email hoặc mật khẩu, hoặc tài khoản đã bị khóa. | Kiểm tra email. Nhờ quản trị viên kiểm tra tài khoản còn hoạt động. |
+| `INVALID_TOTP` | Mã xác thực sai hoặc đã dùng rồi. | Chờ mã tiếp theo trong ứng dụng rồi thử lại. |
+| `RATE_LIMITED` | 10 lần thử sai trong 5 phút. | Chờ vài phút trước khi thử lại. |
+| `SESSION_EXPIRED`, `SESSION_IDLE_EXPIRED` | Phiên đã đủ 12 giờ, hoặc 4 giờ không thao tác. | Đăng nhập lại. |
+
+Nếu bạn mất ứng dụng xác thực, nhờ quản trị viên chọn **Reset TOTP** cho tài khoản của bạn trên màn hình quản trị. Xem [Đăng nhập](/vi/get-started/sign-in).
+
+## Open Valuation Day bị từ chối
+
+| Mã | Nguyên nhân | Cách xử lý | Ai |
+| --- | --- | --- | --- |
+| `NON_BUSINESS_DAY` | Ngày đó là cuối tuần hoặc ngày nghỉ trong lịch giao dịch. | Chọn ngày làm việc kế tiếp. Nếu lịch sai, quản trị viên sửa lịch. | Ops, hoặc Admin với lịch |
+| `OPEN_DAY_EXISTS` | Quỹ đã có một ngày đang `OPEN` hoặc `SHADOW_NAV_DRAFTED`. | Hoàn tất và khóa ngày đó trước. | Ops và checker |
+| `INVALID_DAY_SEQUENCE` | Ngày đó không phải ngày làm việc kế tiếp sau ngày đã khóa gần nhất. | Mở đúng ngày được nêu trong thông báo. | Ops |
+| `FUND_NOT_ONBOARDED` | Quỹ chưa có ngày đầu kỳ đã duyệt và đã khóa. | Hoàn tất khởi tạo quỹ. Xem [Thiết lập quỹ](/vi/guide/onboarding). | Ops và checker |
+
+## Draft Valuation bị từ chối
+
+| Mã | Nguyên nhân | Cách xử lý | Ai |
+| --- | --- | --- | --- |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | Ngày không có giao dịch nào. | Nếu đúng như vậy, tích **Confirm Zero Trades** và tính nháp lại. Nếu không, nhập giao dịch trước. | Ops |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | Ngày không có lệnh mua hay bán chứng chỉ quỹ nào. | Nếu đúng như vậy, tích **Confirm Zero Flows** và tính nháp lại. Nếu không, nhập dòng tiền trước. | Ops |
+| `PENDING_APPROVALS_EXIST` | Quỹ còn yêu cầu đang chờ checker. Thông báo nêu số lượng. | Checker duyệt hoặc từ chối mọi mục đang chờ, rồi Ops tính nháp lại. Bộ đếm **Pending Approvals** trên **Daily Valuation** cho biết còn bao nhiêu. | Checker |
+| `MISSING_QUOTES` | Một số khoản nắm giữ chưa có giá trong ngày. Thông báo liệt kê các mã đó, mục **Missing Quotes** trên **Daily Valuation** cũng vậy. | Nhập và xác nhận giá còn thiếu, hoặc đề xuất sửa giá. | Ops |
+| `DAY_NOT_OPEN` | Ngày không ở trạng thái `OPEN`. | Mở ngày trước, hoặc hoàn nguyên nếu ngày đã được tính nháp. | Ops |
+
+## Nút khóa ngày bị mờ hoặc khóa ngày bị từ chối
+
+**Bạn thấy:** nút **Checker: Approve & Lock Day** bị vô hiệu hóa, hoặc khóa ngày thất bại.
+
+| Mã | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `RECONCILIATION_REQUIRED` | Chưa nhập sao kê lưu ký cho ngày đó. | Ops nhập sao kê. |
+| `PRELIM_RECON_NOT_LOCKABLE` | Sao kê đang hiệu lực là bản sơ bộ. | Ops nhập **Final Statement**. |
+| `RECONCILIATION_NOT_READY` | Trạng thái đối chiếu là `OPEN_BREAKS`. | Ops giải trình hoặc sửa mọi sai lệch vượt dung sai. Xem [Đối chiếu lưu ký](/vi/guide/custodian-reconciliation). |
+| `NOT_DRAFTED` | Ngày không ở trạng thái `SHADOW_NAV_DRAFTED`. | Ops tính nháp Shadow NAV trước. |
+
+## Nhập sao kê lưu ký bị từ chối
+
+| Mã | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `NOT_DRAFTED` | Ngày chưa có Shadow NAV nháp. | Tính nháp định giá, rồi nhập. |
+| `RECON_DATE_MISMATCH`, `RECON_FUND_MISMATCH` | File thuộc ngày hoặc quỹ khác với lựa chọn trên thanh tiêu đề. | Chọn đúng quỹ và ngày, hoặc lấy đúng file. |
+| `STATEMENT_VALIDATION_FAILED` | File không qua một quy tắc kiểm tra. Thông báo nêu lỗi đầu tiên. | Chọn **Validate File** để xem mọi phát hiện. Nếu vấn đề duy nhất là ngân hàng đổi bố cục file, tích **Acknowledge Format Drift** và nhập lại. |
+| `DUPLICATE_STATEMENT` | Chính file này đang là sao kê hiệu lực. | Không cần làm gì, hoặc nhập file đã sửa thay vào. |
+| `FINAL_RECON_EXISTS` | Bạn nhập sao kê sơ bộ đè lên sao kê chính thức. | Từ giờ chỉ nhập sao kê chính thức cho ngày này. |
+| `PROFILE_NOT_APPROVED` | Cấu hình file lưu ký đã chọn chưa được duyệt. | Checker duyệt cấu hình trên **Fund Setup & Securities**. |
+
+## Lệnh bị từ chối
+
+| Mã | Nguyên nhân | Cách xử lý | Ai |
+| --- | --- | --- | --- |
+| `COMPLIANCE_FAIL_BLOCK` | Lệnh sẽ vi phạm một giới hạn cứng của Thông tư 98, ví dụ trần một tổ chức phát hành. | Giảm hoặc đổi lệnh. Chạy **Run Compliance Check** trước để biết quy tắc nào không đạt. Xem [Quy tắc tuân thủ](/vi/reference/compliance-rules). | PM |
+| `OVERRIDE_REQUIRED` | Kiểm tra tuân thủ trả về cảnh báo mềm (`WARN`) và chưa có đề xuất nới cảnh báo nào được duyệt. | PM đề xuất nới cảnh báo kèm lý do, checker duyệt. | PM và checker |
+| `INVALID_LOT_SIZE` | Khối lượng không phải bội số của lô giao dịch. | Làm tròn khối lượng theo lô nêu trong thông báo. | PM |
+| `PRICE_BAND_VIOLATION` | Giá giới hạn nằm ngoài biên độ giá trong ngày của sở giao dịch. | Dùng giá trong biên độ nêu trong thông báo. | PM |
+
+## File nhập bị từ chối
+
+Các mã này xuất hiện trên **Market Data & Imports**, **Fund Setup & Securities** và **Governance & Reports** khi không đọc được file CSV hoặc Excel.
+
+| Mã | Nguyên nhân | Cách xử lý |
+| --- | --- | --- |
+| `MISSING_FILE` | Chưa đính kèm file. | Chọn file trước khi bấm nút tải lên. |
+| `EMPTY_FILE` | File có dòng tiêu đề nhưng không có dòng dữ liệu. | Kiểm tra lại bạn đã xuất đúng file. |
+| `MISSING_COLUMN` | Thiếu một cột bắt buộc. Thông báo nêu tên cột. | Dùng tên cột theo [Định dạng file nhập](/vi/reference/import-files). |
+| `INVALID_DATE` | Ngày không theo định dạng `YYYY-MM-DD`. | Sửa định dạng ngày. |
+| `BATCH_NOT_STAGED` | Bạn xác nhận hoặc từ chối một lô đã được xác nhận hoặc từ chối trước đó. | Làm mới danh sách lô nhập. |
+| `ORDER_NOT_APPROVED`, `ORDER_REF_MISMATCH`, `OVERFILL` | Một giao dịch khớp không khớp với lệnh đã duyệt, hoặc khớp vượt khối lượng lệnh. | So mã tham chiếu lệnh và khối lượng trong file của công ty chứng khoán với sổ lệnh. |
+| `DUPLICATE_BROKER_TRADE_REF` | Mã giao dịch của công ty chứng khoán đã được nhập trước đó. | Xóa dòng trùng. |
+
+## Điều chỉnh bị từ chối với PERIOD_LOCKED
+
+**Nguyên nhân:** Ngày bạn muốn điều chỉnh nằm trong kỳ kế toán mà checker đã khóa.
+
+**Cách xử lý:** Không thể sửa kỳ đã khóa. Trao đổi với checker cách ghi nhận điều chỉnh vào kỳ hiện tại. Xem [Quản trị và báo cáo](/vi/guide/governance-and-reports). **Ai:** Ops và checker.
+
+## Vẫn chưa xử lý được
+
+Mọi mã lỗi đều được liệt kê kèm ý nghĩa trong các trang tra cứu: [Mã cảnh báo](/vi/reference/alert-codes) và [Trạng thái](/vi/reference/statuses). Nếu mã không có ở đó, hãy gửi toàn bộ thông báo màu đỏ, quỹ, ngày định giá và thời điểm xảy ra (giờ ICT) cho đội kỹ thuật.

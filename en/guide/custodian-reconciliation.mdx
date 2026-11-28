@@ -1,0 +1,144 @@
+---
+title: "Reconcile the Shadow NAV with the custodian statement"
+description: "Import the custodian bank's end-of-day statement, read and explain each break against the Shadow NAV, and let a checker approve and lock the valuation day."
+sidebarTitle: "Custodian reconciliation"
+keywords: ["reconciliation", "custodian statement", "break", "tolerance", "PRELIM", "FINAL", "OPEN_BREAKS", "PENDING_APPROVAL", "lock day", "export breaks"]
+icon: "scale"
+---
+
+The **Custodian Reconciliation** screen (address `/reconciliation`) compares X-Invest's Shadow NAV with the custodian bank's end-of-day statement, line by line. The custodian bank keeps the fund's official books and certifies the official NAV. X-Invest's job is to prove that its own figures agree with the bank's, or to explain every difference. Each difference is called a **break**. When every break outside tolerance has an explanation, a checker locks the day here.
+
+## Who uses this screen
+
+| Role | What they can do here |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Validate and import statements, write resolution notes, export breaks. |
+| `COMPLIANCE_CHECKER` | Approve and lock the valuation day. Export breaks. |
+| `PORTFOLIO_MANAGER` | View and export breaks. |
+| `ADMIN` | No access. |
+
+The checker who locks the day must be a different person from whoever drafted the Shadow NAV and whoever imported the statement ([four-eyes rule](/en/get-started/roles-and-approvals)).
+
+## Screen layout
+
+The top card is titled **Custodian Reconciliation & Checker Sign-Off**, followed by the fund code and date. Next to the title you see three badges: the day's state (for example `SHADOW_NAV_DRAFTED`), the reconciliation status, and the statement stage (`PRELIM` or `FINAL`). The figures are **NAV (VND)**, **NAVPS (VND)** and **Breaks Shown / Out of Tol**. For a checker, the **Checker: Approve & Lock Day** button sits here.
+
+Below it:
+
+- **Import Custodian EOD Statement (.xlsx / .csv)**: the upload card, with **Export Breaks CSV**, **Custodian Profile Override (Optional)**, **Statement Stage**, **Acknowledge Format Drift**, **Validate File (Pre-Check)** and **Custodian Statement File**.
+- **Reconciliation Line-by-Line Comparison**: the breaks table with columns **Category**, **Item Code**, **Value** (X-Invest's figure), **Custodian Value**, **Diff**, **Diff (bps)**, **Tolerance** and **Resolution Note**.
+
+## Import the statement
+
+You can import a statement only while the day is `SHADOW_NAV_DRAFTED` (`NOT_DRAFTED` otherwise). Draft the valuation on [Daily Valuation](/en/guide/daily-shadow-nav) first.
+
+<Steps>
+  <Step title="Choose the layout and stage">
+    As `FUND_OPERATIONS`, leave **Custodian Profile Override (Optional)** on **Fund Default Profile** unless this file uses a different saved layout. Under **Statement Stage**, choose **Final Statement** or **Preliminary Statement**.
+  </Step>
+  <Step title="Validate the file first">
+    Choose the file under **Validate File (Pre-Check)** and click **Validate File**. X-Invest reads it without saving anything and lists any findings with **Rule**, **Severity** and **Message**. A result of `PASS` means the file can be imported.
+  </Step>
+  <Step title="Import it">
+    Choose the file under **Custodian Statement File** and click **Import Statement**. X-Invest compares every line and fills the breaks table.
+  </Step>
+  <Step title="Read the status">
+    If any break is outside tolerance, the reconciliation status is `OPEN_BREAKS`. If everything matches or is within tolerance, it is `PENDING_APPROVAL` and a checker can lock the day.
+  </Step>
+</Steps>
+
+### Validation findings
+
+| Rule | Severity | What it checks |
+| :--- | :--- | :--- |
+| `Identity` | Reject | The statement is for this fund and this date, does not mix several funds or dates, and is not empty. |
+| `Arithmetic` | Reject | For each holding, quantity times unit price equals market value to within 1 VND. |
+| `Reference` | Reject or Warn | Each holding has an item code (reject if missing), and the code matches a ticker in the Securities Master (warn if not). |
+| `StructuralDrift` | Reject or Info | The file has the same sheets, column headers and NAV summary keys as this custodian's previous statement (reject if not). Changed item codes or row counts are only informational. |
+
+If the custodian really did change their template, tick **Acknowledge Format Drift** before importing. X-Invest then treats the structural changes as warnings instead of rejections.
+
+### Preliminary and final statements
+
+Some custodians send a preliminary statement first and a final one later. You can import a `PRELIM` statement to start working on breaks early, but the day cannot be locked on it (`PRELIM_RECON_NOT_LOCKABLE`). Import the `FINAL` statement when it arrives. Once a final statement is active, you cannot import a preliminary one over it (`FINAL_RECON_EXISTS`).
+
+Each new import replaces the previous one for the day. The previous run's status becomes `SUPERSEDED`. Importing the exact same file again is refused with `DUPLICATE_STATEMENT`.
+
+## What gets compared
+
+| Category | Items compared | Tolerance |
+| :--- | :--- | :--- |
+| `QUANTITY_BREAK` | Quantity of each holding, and outstanding fund units. | None. Must match exactly. |
+| `PRICE_BREAK` | Unit price of each holding. If the custodian gives only market value, the market value is compared instead. | Unit price: none. Market value: within the fund's VND tolerance. |
+| `CASH_BREAK` | Each cash bucket, and term deposit principal. | None. |
+| `ACCRUAL_FEE_BREAK` | Accrued fees by fee type, term deposit interest, and bond accrued interest. | Bond accrued interest: within the fund's VND tolerance. Others: none. |
+| `NAVPS_BREAK` | GAV, total liabilities, NAV and NAVPS from the NAV summary. | GAV, liabilities, NAV: within the VND tolerance or the bps tolerance. NAVPS: within the NAVPS tolerance. |
+
+A row appears only where the two values differ. The tolerances are set per fund. The defaults are:
+
+| Setting | Default |
+| :--- | :--- |
+| NAV tolerance in VND | 10,000 VND |
+| NAV tolerance in basis points | 0.5 bps (0.005%) |
+| NAVPS tolerance | 1 VND |
+
+You can see a fund's values in the **Recon Tol (VND / bps)** column on [Fund Setup & Securities](/en/guide/onboarding).
+
+## Clear the breaks
+
+Use the tolerance filter above the table (**Out of Tolerance Only**) to see only the rows that need attention. For each one, decide where the difference comes from.
+
+<Tabs>
+  <Tab title="X-Invest is wrong">
+    A price, trade, flow or fee in X-Invest is missing or wrong. On [Daily Valuation](/en/guide/daily-shadow-nav), fund operations click **Revert to OPEN**, correct the data, draft again, and import the statement again.
+  </Tab>
+  <Tab title="The custodian is wrong">
+    Click **Export Breaks CSV** to download the differences and send them to the custodian. When they send a corrected statement, import it. The old run becomes `SUPERSEDED` and the new one is compared afresh.
+  </Tab>
+  <Tab title="The difference is explained">
+    For a difference you understand and accept, fund operations type the explanation in **Resolution Note** and click **Save**. When every out-of-tolerance break has a note, the status changes from `OPEN_BREAKS` to `PENDING_APPROVAL` by itself.
+  </Tab>
+</Tabs>
+
+Notes cannot be changed on a run that is `RECONCILED` or `SUPERSEDED` (`RECONCILIATION_IMMUTABLE`).
+
+## Approve and lock the day
+
+<Steps>
+  <Step title="Check readiness">
+    The day must be `SHADOW_NAV_DRAFTED`, the statement stage `FINAL`, the reconciliation status `PENDING_APPROVAL`, and no other approvals pending for the fund.
+  </Step>
+  <Step title="Lock">
+    A `COMPLIANCE_CHECKER` who did not draft the NAV or import the statement clicks **Checker: Approve & Lock Day**.
+  </Step>
+  <Step title="Confirm">
+    The day becomes `LOCKED` and the reconciliation becomes `RECONCILED`. Neither can change again.
+  </Step>
+</Steps>
+
+## Reconciliation statuses
+
+| Status | Meaning |
+| :--- | :--- |
+| `OPEN_BREAKS` | At least one break is outside tolerance and has no resolution note. The day cannot be locked. |
+| `PENDING_APPROVAL` | Everything matches, is within tolerance, or is explained. Ready for the checker. |
+| `RECONCILED` | The checker locked the day. Final. |
+| `SUPERSEDED` | A newer statement replaced this run. |
+
+## How this clears the DMR alerts
+
+The [DMR summary](/en/guide/dmr-summary) raises an alert for every fund whose day is `SHADOW_NAV_DRAFTED` and not yet clean. Each alert clears as follows:
+
+| Alert | Raised when | Clears when |
+| :--- | :--- | :--- |
+| `MISSING_FINAL_STATEMENT` | No statement has been imported for the drafted day. | You import a statement. |
+| `PRELIM_RECON_ACTIVE` | The active statement is preliminary. | You import the final statement. |
+| `OPEN_RECON_BREAKS` | The reconciliation status is `OPEN_BREAKS`. | Every out-of-tolerance break is fixed or has a note, so the status is `PENDING_APPROVAL`. |
+
+Once the day is locked, the fund drops off the alert list. See [Alert codes](/en/reference/alert-codes) for details.
+
+## Related pages
+
+- [Daily Valuation](/en/guide/daily-shadow-nav) for drafting and reverting the Shadow NAV.
+- [Import file formats](/en/reference/import-files) for the statement layout.
+- [Troubleshooting](/en/guide/troubleshooting) for common problems.

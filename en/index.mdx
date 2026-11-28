@@ -1,0 +1,72 @@
+---
+title: "X-Invest: internal fund book of record and Shadow NAV"
+description: "X-Invest tracks positions, cash, orders and a daily Shadow NAV for Vietnam open-end funds and ETFs, then checks that NAV against the custodian bank statement."
+sidebarTitle: "Introduction"
+icon: "house"
+keywords: ["X-Invest", "IBOR", "Shadow NAV", "fund operations", "custodian reconciliation", "OEF", "ETF", "Vietnam"]
+---
+
+X-Invest is the internal investment system of a Vietnam fund management company. It keeps the company's own record of every fund's holdings and cash, supports portfolio managers when they place orders, calculates the fund's value every business day, and compares that value line by line with the statement from the custodian bank. All amounts are in Vietnamese dong (VND). It supports open-end funds (OEF) and exchange-traded funds (ETF) that invest in equities listed on HOSE, HNX and UPCOM, bonds, bank term deposits and cash.
+
+## What X-Invest does
+
+- **Keeps the investment book of record (IBOR).** The IBOR is the fund company's own, always up-to-date list of what each fund owns and owes: positions, cash, receivables and payables. X-Invest records every trade, subscription, redemption, corporate action, interest accrual and correction as a new entry, so you can rebuild any past day.
+- **Supports the front office.** Portfolio managers see holdings and investable cash, run a compliance check against SSC Circular 98/2020/TT-BTC before ordering, and send orders for approval.
+- **Calculates a Shadow NAV every day.** The net asset value (NAV) is what the fund is worth after liabilities. X-Invest calculates its own copy, called the Shadow NAV, so the company can check the official figure.
+- **Reconciles with the custodian bank.** Fund operations staff import the custodian bank's end-of-day statement. X-Invest compares cash, holdings, fee accruals, NAV and NAV per unit (NAVPS) and lists every difference, called a break.
+- **Enforces four-eyes control.** The person who creates a record can never approve it. See [Roles and approvals](/en/get-started/roles-and-approvals).
+
+If a term is new to you, look it up in the [Glossary](/en/reference/glossary).
+
+## What X-Invest does not do
+
+<Info>
+X-Invest is the fund company's internal view. It does not replace the official records kept by other parties.
+</Info>
+
+- The **supervisory and custodian bank** keeps the official accounting books of the fund and certifies the official NAV. X-Invest only checks that figure.
+- **VSDC and the transfer agent** keep the register of investors who hold fund units. X-Invest receives only the daily totals of subscriptions and redemptions.
+- **Brokers and the exchanges** execute orders. X-Invest exports approved orders and imports the executed trades afterwards.
+
+## Who uses X-Invest
+
+| Role | Typical person | Main job in X-Invest |
+| --- | --- | --- |
+| `PORTFOLIO_MANAGER` | Portfolio manager | Reviews holdings and cash, checks compliance, places orders |
+| `FUND_OPERATIONS` | Fund operations staff | Sets up funds, imports market data and files, runs the daily valuation, imports custodian statements |
+| `COMPLIANCE_CHECKER` | Independent checker | Approves or rejects what the other two roles submit, and locks each valuation day |
+| `ADMIN` | System administrator | Manages user accounts and the trading calendar only |
+
+## The seven screens
+
+After you sign in, the navigation bar shows these screens. Users with the `ADMIN` role see only **Governance & Admin**.
+
+| Screen | Address | What you do there |
+| --- | --- | --- |
+| **DMR Summary** | `/dmr` | Read the cross-fund daily management report and its alerts. See [DMR summary](/en/guide/dmr-summary). |
+| **Fund Setup & Securities** | `/onboarding` | Onboard a fund, maintain funds, fee schedules, securities, issuers, benchmarks and custodian file profiles. See [Fund setup](/en/guide/onboarding). |
+| **Portfolio & Orders** | `/portfolio` | Review cash and positions, check compliance, submit and approve orders. See [Portfolio and orders](/en/guide/portfolio-and-rebalance). |
+| **Market Data & Imports** | `/ingestion` | Import prices, bond valuations, corporate actions, executed trades and fund flows. See [Market data and imports](/en/guide/ingestion). |
+| **Daily Valuation** | `/daily-nav` | Open the valuation day, review accruals, draft the Shadow NAV. See [Daily Shadow NAV](/en/guide/daily-shadow-nav). |
+| **Custodian Reconciliation** | `/reconciliation` | Import the custodian statement, resolve breaks, approve and lock the day. See [Custodian reconciliation](/en/guide/custodian-reconciliation). |
+| **Governance & Reports** | `/governance` | Settle monthly fees, lock accounting periods, download reports, review the audit trail, manage users. See [Governance and reports](/en/guide/governance-and-reports). |
+
+## Where to start
+
+<Columns cols={2}>
+  <Card title="The daily cycle" icon="refresh-cw" href="/en/guide/daily-cycle">
+    Follow one fund through one valuation day, from opening the day to locking it.
+  </Card>
+  <Card title="DMR summary and alerts" icon="layout-dashboard" href="/en/guide/dmr-summary">
+    Understand every column and alert on the daily management report.
+  </Card>
+  <Card title="Glossary" icon="book-open" href="/en/reference/glossary">
+    Plain-language definitions of NAV, GAV, IBOR, breaks and other terms.
+  </Card>
+  <Card title="Five-day practice scenario" icon="list-checks" href="/en/guide/five-day-scenario">
+    Practice the full workflow with the bundled sample files.
+  </Card>
+  <Card title="Architecture" icon="blocks" href="/en/engineering/architecture">
+    For the engineering team: how the system is built.
+  </Card>
+</Columns>

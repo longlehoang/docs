@@ -1,0 +1,144 @@
+---
+title: "Đối chiếu Shadow NAV với sao kê Ngân hàng lưu ký"
+description: "Nhập sao kê cuối ngày của Ngân hàng lưu ký, đọc và giải trình từng sai lệch so với Shadow NAV, rồi để Checker phê duyệt và khóa ngày định giá trong X-Invest."
+sidebarTitle: "Đối chiếu lưu ký"
+keywords: ["đối chiếu", "sao kê lưu ký", "sai lệch", "break", "dung sai", "PRELIM", "FINAL", "OPEN_BREAKS", "PENDING_APPROVAL", "khóa ngày", "xuất sai lệch"]
+icon: "scale"
+---
+
+Màn hình **Custodian Reconciliation** (địa chỉ `/reconciliation`) so sánh Shadow NAV của X-Invest với sao kê cuối ngày của Ngân hàng giám sát / lưu ký, từng dòng một. Ngân hàng lưu ký giữ sổ sách chính thức của quỹ và xác nhận NAV chính thức. Việc của X-Invest là chứng minh số liệu của mình khớp với ngân hàng, hoặc giải trình được từng chênh lệch. Mỗi chênh lệch gọi là một **sai lệch** (break). Khi mọi sai lệch vượt dung sai đều có giải trình, Checker khóa ngày tại đây.
+
+## Ai dùng màn hình này
+
+| Vai trò | Được làm gì ở đây |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Kiểm tra trước và nhập sao kê, ghi chú giải trình, xuất danh sách sai lệch. |
+| `COMPLIANCE_CHECKER` | Phê duyệt và khóa ngày định giá. Xuất danh sách sai lệch. |
+| `PORTFOLIO_MANAGER` | Xem và xuất danh sách sai lệch. |
+| `ADMIN` | Không có quyền truy cập. |
+
+Checker khóa ngày phải khác người đã tính nháp Shadow NAV và người đã nhập sao kê ([kiểm soát 4 mắt](/vi/get-started/roles-and-approvals)).
+
+## Bố cục màn hình
+
+Thẻ trên cùng có tiêu đề **Custodian Reconciliation & Checker Sign-Off**, kèm mã quỹ và ngày. Cạnh tiêu đề có ba nhãn: trạng thái của ngày (ví dụ `SHADOW_NAV_DRAFTED`), trạng thái đối chiếu, và loại sao kê (`PRELIM` hoặc `FINAL`). Các số liệu gồm **NAV (VND)**, **NAVPS (VND)** và **Breaks Shown / Out of Tol**. Với Checker, nút **Checker: Approve & Lock Day** nằm ở đây.
+
+Bên dưới:
+
+- **Import Custodian EOD Statement (.xlsx / .csv)**: thẻ tải lên, gồm **Export Breaks CSV**, **Custodian Profile Override (Optional)**, **Statement Stage**, **Acknowledge Format Drift**, **Validate File (Pre-Check)** và **Custodian Statement File**.
+- **Reconciliation Line-by-Line Comparison**: bảng sai lệch với các cột **Category**, **Item Code**, **Value** (số của X-Invest), **Custodian Value**, **Diff**, **Diff (bps)**, **Tolerance** và **Resolution Note**.
+
+## Nhập sao kê
+
+Chỉ nhập được sao kê khi ngày đang ở `SHADOW_NAV_DRAFTED` (nếu không báo `NOT_DRAFTED`). Hãy tính nháp ở [Daily Valuation](/vi/guide/daily-shadow-nav) trước.
+
+<Steps>
+  <Step title="Chọn cấu hình và loại sao kê">
+    Với vai trò `FUND_OPERATIONS`, để **Custodian Profile Override (Optional)** ở **Fund Default Profile**, trừ khi file này dùng cấu hình khác đã lưu. Ở **Statement Stage**, chọn **Final Statement** (chính thức) hoặc **Preliminary Statement** (sơ bộ).
+  </Step>
+  <Step title="Kiểm tra file trước">
+    Chọn file ở **Validate File (Pre-Check)** và nhấn **Validate File**. X-Invest đọc file mà không lưu gì, và liệt kê các phát hiện với **Rule**, **Severity** và **Message**. Kết quả `PASS` nghĩa là file nhập được.
+  </Step>
+  <Step title="Nhập file">
+    Chọn file ở **Custodian Statement File** và nhấn **Import Statement**. X-Invest so sánh từng dòng và điền bảng sai lệch.
+  </Step>
+  <Step title="Đọc trạng thái">
+    Nếu có sai lệch vượt dung sai, trạng thái đối chiếu là `OPEN_BREAKS`. Nếu mọi dòng khớp hoặc nằm trong dung sai, trạng thái là `PENDING_APPROVAL` và Checker có thể khóa ngày.
+  </Step>
+</Steps>
+
+### Các phát hiện khi kiểm tra file
+
+| Rule | Severity | Nội dung kiểm tra |
+| :--- | :--- | :--- |
+| `Identity` | Reject | Sao kê đúng quỹ và đúng ngày, không trộn nhiều quỹ hay nhiều ngày, và không rỗng. |
+| `Arithmetic` | Reject | Với mỗi mã nắm giữ, số lượng nhân đơn giá bằng giá trị thị trường, sai không quá 1 VND. |
+| `Reference` | Reject hoặc Warn | Mỗi dòng nắm giữ có mã (reject nếu thiếu), và mã có trong Securities Master (warn nếu không có). |
+| `StructuralDrift` | Reject hoặc Info | File có cùng sheet, tiêu đề cột và các khóa NAV summary như sao kê trước của Ngân hàng lưu ký này (reject nếu khác). Thay đổi mã hoặc số dòng chỉ mang tính thông tin. |
+
+Nếu Ngân hàng lưu ký thực sự đổi mẫu sao kê, tick **Acknowledge Format Drift** trước khi nhập. Khi đó X-Invest coi các thay đổi cấu trúc là cảnh báo thay vì từ chối.
+
+### Sao kê sơ bộ và chính thức
+
+Một số Ngân hàng lưu ký gửi sao kê sơ bộ trước và sao kê chính thức sau. Bạn có thể nhập sao kê `PRELIM` để xử lý sai lệch sớm, nhưng không thể khóa ngày trên sao kê này (`PRELIM_RECON_NOT_LOCKABLE`). Nhập sao kê `FINAL` khi nhận được. Khi đã có sao kê chính thức, bạn không thể nhập sao kê sơ bộ đè lên (`FINAL_RECON_EXISTS`).
+
+Mỗi lần nhập mới thay thế lần nhập trước của ngày. Phiên trước chuyển sang `SUPERSEDED`. Nhập lại đúng file cũ sẽ bị từ chối với `DUPLICATE_STATEMENT`.
+
+## Những gì được so sánh
+
+| Category | Khoản mục so sánh | Dung sai |
+| :--- | :--- | :--- |
+| `QUANTITY_BREAK` | Số lượng từng mã nắm giữ, và số CCQ đang lưu hành. | Không có. Phải khớp tuyệt đối. |
+| `PRICE_BREAK` | Đơn giá từng mã. Nếu Ngân hàng lưu ký chỉ gửi giá trị thị trường thì so giá trị thị trường. | Đơn giá: không có. Giá trị thị trường: trong dung sai VND của quỹ. |
+| `CASH_BREAK` | Từng khoản tiền mặt, và gốc tiền gửi có kỳ hạn. | Không có. |
+| `ACCRUAL_FEE_BREAK` | Phí trích trước theo loại phí, lãi tiền gửi, và lãi dồn tích trái phiếu. | Lãi trái phiếu: trong dung sai VND của quỹ. Khoản khác: không có. |
+| `NAVPS_BREAK` | GAV, tổng nợ phải trả, NAV và NAVPS ở phần NAV summary. | GAV, nợ phải trả, NAV: trong dung sai VND hoặc dung sai bps. NAVPS: trong dung sai NAVPS. |
+
+Một dòng chỉ xuất hiện khi hai giá trị khác nhau. Dung sai được đặt theo từng quỹ. Giá trị mặc định:
+
+| Thiết lập | Mặc định |
+| :--- | :--- |
+| Dung sai NAV theo VND | 10.000 VND |
+| Dung sai NAV theo điểm cơ bản | 0,5 bps (0,005%) |
+| Dung sai NAVPS | 1 VND |
+
+Bạn xem giá trị của từng quỹ ở cột **Recon Tol (VND / bps)** trên [Fund Setup & Securities](/vi/guide/onboarding).
+
+## Xử lý sai lệch
+
+Dùng bộ lọc dung sai phía trên bảng (**Out of Tolerance Only**) để chỉ xem các dòng cần xử lý. Với mỗi dòng, xác định chênh lệch đến từ đâu.
+
+<Tabs>
+  <Tab title="X-Invest sai">
+    Giá, giao dịch, dòng tiền hoặc phí trong X-Invest bị thiếu hoặc sai. Ở [Daily Valuation](/vi/guide/daily-shadow-nav), vận hành quỹ nhấn **Revert to OPEN**, sửa dữ liệu, tính nháp lại, và nhập lại sao kê.
+  </Tab>
+  <Tab title="Ngân hàng lưu ký sai">
+    Nhấn **Export Breaks CSV** để tải danh sách chênh lệch và gửi cho Ngân hàng lưu ký. Khi họ gửi sao kê đã sửa, nhập file đó. Phiên cũ chuyển sang `SUPERSEDED` và phiên mới được so sánh lại từ đầu.
+  </Tab>
+  <Tab title="Chênh lệch đã được giải trình">
+    Với chênh lệch bạn hiểu và chấp nhận, vận hành quỹ nhập giải trình vào **Resolution Note** và nhấn **Save**. Khi mọi sai lệch vượt dung sai đều có ghi chú, trạng thái tự chuyển từ `OPEN_BREAKS` sang `PENDING_APPROVAL`.
+  </Tab>
+</Tabs>
+
+Không thể sửa ghi chú trên phiên đối chiếu đã `RECONCILED` hoặc `SUPERSEDED` (`RECONCILIATION_IMMUTABLE`).
+
+## Phê duyệt và khóa ngày
+
+<Steps>
+  <Step title="Kiểm tra điều kiện">
+    Ngày phải ở `SHADOW_NAV_DRAFTED`, sao kê là `FINAL`, trạng thái đối chiếu là `PENDING_APPROVAL`, và quỹ không còn bản ghi nào chờ duyệt.
+  </Step>
+  <Step title="Khóa">
+    Một `COMPLIANCE_CHECKER` không tính nháp NAV và không nhập sao kê nhấn **Checker: Approve & Lock Day**.
+  </Step>
+  <Step title="Xác nhận">
+    Ngày chuyển sang `LOCKED` và đối chiếu chuyển sang `RECONCILED`. Cả hai không thể thay đổi nữa.
+  </Step>
+</Steps>
+
+## Trạng thái đối chiếu
+
+| Trạng thái | Ý nghĩa |
+| :--- | :--- |
+| `OPEN_BREAKS` | Còn ít nhất một sai lệch vượt dung sai chưa có ghi chú. Chưa thể khóa ngày. |
+| `PENDING_APPROVAL` | Mọi dòng khớp, nằm trong dung sai hoặc đã được giải trình. Sẵn sàng cho Checker. |
+| `RECONCILED` | Checker đã khóa ngày. Chốt. |
+| `SUPERSEDED` | Một sao kê mới hơn đã thay thế phiên này. |
+
+## Cách xóa cảnh báo trên DMR
+
+[DMR summary](/vi/guide/dmr-summary) đưa ra cảnh báo cho mọi quỹ có ngày ở `SHADOW_NAV_DRAFTED` mà chưa sạch. Mỗi cảnh báo được xóa như sau:
+
+| Cảnh báo | Xuất hiện khi | Hết khi |
+| :--- | :--- | :--- |
+| `MISSING_FINAL_STATEMENT` | Chưa nhập sao kê nào cho ngày đã tính nháp. | Bạn nhập sao kê. |
+| `PRELIM_RECON_ACTIVE` | Sao kê đang dùng là sao kê sơ bộ. | Bạn nhập sao kê chính thức. |
+| `OPEN_RECON_BREAKS` | Trạng thái đối chiếu là `OPEN_BREAKS`. | Mọi sai lệch vượt dung sai đã được sửa hoặc có ghi chú, trạng thái là `PENDING_APPROVAL`. |
+
+Khi ngày đã khóa, quỹ không còn trong danh sách cảnh báo. Xem [Mã cảnh báo](/vi/reference/alert-codes) để biết chi tiết.
+
+## Trang liên quan
+
+- [Daily Valuation](/vi/guide/daily-shadow-nav) để tính nháp và hoàn nguyên Shadow NAV.
+- [Định dạng file nhập](/vi/reference/import-files) cho cấu trúc sao kê.
+- [Xử lý sự cố](/vi/guide/troubleshooting) cho các vấn đề thường gặp.

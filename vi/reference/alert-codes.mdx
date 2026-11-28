@@ -1,0 +1,161 @@
+---
+title: "Mã cảnh báo và mã lỗi"
+description: "Ý nghĩa của từng cảnh báo DMR (OPEN_RECON_BREAKS, MISSING_FINAL_STATEMENT, PRELIM_RECON_ACTIVE) và các mã lỗi thường gặp trong X-Invest, cùng cách xử lý."
+sidebarTitle: "Mã cảnh báo"
+icon: "triangle-alert"
+keywords: ["cảnh báo", "OPEN_RECON_BREAKS", "MISSING_FINAL_STATEMENT", "PRELIM_RECON_ACTIVE", "mã lỗi", "FOUR_EYES_VIOLATION", "COMPLIANCE_FAIL_BLOCK"]
+---
+
+X-Invest hiển thị hai loại mã. **Cảnh báo** (alert) là thông báo về ngày định giá của một quỹ, hiện ở đầu màn hình **DMR Summary** và **Custodian Reconciliation**. **Mã lỗi** (error code) xuất hiện khi một thao tác bị từ chối, theo dạng `CODE: message`. Trang này giải thích đầy đủ ba loại cảnh báo và các mã lỗi bạn hay gặp nhất.
+
+## Cách đọc một cảnh báo
+
+Một dòng cảnh báo có dạng:
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+| Thành phần | Ý nghĩa |
+|---|---|
+| `[HIGH]` | Mức độ. Cảnh báo `HIGH` hiển thị màu đỏ, `WARN` màu vàng cam. |
+| `XIBAL` | Mã quỹ. Xem [Danh sách quỹ](/vi/reference/funds). |
+| `(OPEN_RECON_BREAKS)` | Loại cảnh báo, giải thích bên dưới. |
+| Nội dung | Vấn đề là gì và thuộc [ngày định giá](/vi/reference/glossary#valuation-date) nào. |
+
+X-Invest chỉ đưa ra cảnh báo cho các quỹ có ngày đang ở trạng thái `SHADOW_NAV_DRAFTED` vào ngày bạn đang xem: [Shadow NAV](/vi/reference/glossary#shadow-nav) đã được tính nháp nhưng ngày chưa khóa. Trên DMR Summary, ngày đó là **Report Date**. Nếu không chọn ngày, X-Invest dùng ngày định giá gần nhất trong hệ thống. Một quỹ có thể có nhiều cảnh báo cùng lúc.
+
+## Cảnh báo nghiệp vụ
+
+<AccordionGroup>
+  <Accordion title="MISSING_FINAL_STATEMENT (HIGH)">
+    **Ý nghĩa:** Shadow NAV của quỹ trong ngày đã tính nháp nhưng chưa nhập sao kê nào của Ngân hàng giám sát / lưu ký cho ngày đó, nên chưa có gì để đối chiếu.
+
+    **Điều kiện chính xác:** ngày của quỹ ở trạng thái `SHADOW_NAV_DRAFTED` và không có phiên đối chiếu nào còn hiệu lực (không phải `SUPERSEDED`) cho quỹ và ngày đó.
+
+    **Ví dụ:** `XIEQF is in SHADOW_NAV_DRAFTED on 2026-11-27 without a custodian statement`
+
+    **Người xử lý:** Vận hành quỹ (Fund Operations).
+
+    **Cách xử lý:** mở **Custodian Reconciliation**, chọn **Statement Stage** là **Final Statement**, rồi nhập file sao kê cuối ngày của ngân hàng cho ngày đó. Xem [Đối chiếu với Ngân hàng lưu ký](/vi/guide/custodian-reconciliation).
+
+    **Khi nào hết:** ngay khi có sao kê được nhập cho ngày đó. Nếu bạn nhập sao kê sơ bộ, cảnh báo này được thay bằng `PRELIM_RECON_ACTIVE`.
+  </Accordion>
+  <Accordion title="OPEN_RECON_BREAKS (HIGH)">
+    **Ý nghĩa:** sao kê của ngân hàng đã được nhập và so sánh từng dòng với X-Invest. Có ít nhất một dòng chênh lệch vượt [dung sai](/vi/reference/glossary#tolerance) của quỹ và chưa được giải trình.
+
+    **Điều kiện chính xác:** ngày của quỹ ở trạng thái `SHADOW_NAV_DRAFTED` và phiên đối chiếu đang hiệu lực có trạng thái `OPEN_BREAKS`.
+
+    **Ví dụ:** `XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27`
+
+    **Người xử lý:** Vận hành quỹ, phối hợp với ngân hàng nếu số của ngân hàng sai.
+
+    **Cách xử lý:** trên **Custodian Reconciliation**, xem các dòng vượt dung sai trong bảng **Reconciliation Line-by-Line Comparison** và xác định bên nào sai.
+
+    - Nếu X-Invest sai (thiếu giao dịch, sai giá, thiếu phí), dùng **Revert to OPEN** trên **Daily Valuation**, sửa dữ liệu, tính nháp lại Shadow NAV rồi nhập lại sao kê.
+    - Nếu ngân hàng sai, dùng **Export Breaks CSV** để gửi danh sách chênh lệch cho ngân hàng, rồi nhập sao kê đã sửa khi nhận được.
+    - Nếu chênh lệch đã rõ nguyên nhân và được chấp nhận, ghi **Resolution Note** vào dòng đó và chọn **Save**.
+
+    **Khi nào hết:** khi mọi dòng vượt dung sai đều có ghi chú giải trình, phiên đối chiếu chuyển sang `PENDING_APPROVAL` và cảnh báo biến mất. Nhập một sao kê đã sửa không còn dòng vượt dung sai cũng làm cảnh báo biến mất. Sau đó người duyệt tuân thủ có thể khóa ngày.
+  </Accordion>
+  <Accordion title="PRELIM_RECON_ACTIVE (WARN)">
+    **Ý nghĩa:** ngày đang được đối chiếu với sao kê sơ bộ của ngân hàng. Không thể khóa ngày dựa trên sao kê sơ bộ.
+
+    **Điều kiện chính xác:** ngày của quỹ ở trạng thái `SHADOW_NAV_DRAFTED` và phiên đối chiếu đang hiệu lực có giai đoạn sao kê là `PRELIM`.
+
+    **Ví dụ:** `XIEQF has active PRELIM reconciliation on 2026-11-27; upload FINAL statement before locking`
+
+    **Người xử lý:** Vận hành quỹ.
+
+    **Cách xử lý:** khi ngân hàng gửi sao kê chính thức, nhập sao kê đó trên **Custodian Reconciliation** với **Statement Stage** là **Final Statement**. Lần nhập chính thức sẽ thay thế phiên sơ bộ.
+
+    **Khi nào hết:** khi một sao kê `FINAL` trở thành phiên đối chiếu đang hiệu lực.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  Bản thân cảnh báo không chặn công việc. Thứ chặn việc khóa ngày là trạng thái phía sau: thao tác **Checker: Approve & Lock Day** cần một phiên đối chiếu `FINAL` ở trạng thái `PENDING_APPROVAL`. Xem [Trạng thái](/vi/reference/statuses).
+</Note>
+
+## Mã lỗi
+
+Khi X-Invest từ chối một thao tác, màn hình hiển thị mã và nội dung, ví dụ `FOUR_EYES_VIOLATION: approver must differ from creator`. Các bảng dưới đây liệt kê những mã người dùng hay gặp nhất, nhóm theo phân hệ. Các mã không có ở đây thường nêu tên trường bị sai (ví dụ `INVALID_DATE` hoặc `INVALID_PRICE`); hãy sửa trường đó rồi thử lại.
+
+### Đăng nhập và phân quyền
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `INVALID_CREDENTIALS` | Email hoặc mật khẩu sai. | Kiểm tra lại cả hai rồi thử lại. |
+| `RATE_LIMITED` | Đăng nhập sai quá nhiều lần. | Chờ một lúc rồi thử lại. |
+| `INVALID_TOTP` | Mã 6 số từ ứng dụng xác thực sai hoặc đã được dùng. | Nhập mã hiện tại trong ứng dụng xác thực. |
+| `MFA_REQUIRED` | Tài khoản cần mã xác thực trước khi tiếp tục. | Hoàn tất bước nhập mã. |
+| `SESSION_EXPIRED`, `SESSION_IDLE_EXPIRED` | Phiên đăng nhập đã hết hạn hoặc không hoạt động quá lâu. | Đăng nhập lại. |
+| `UNAUTHORIZED` | Bạn chưa đăng nhập. | Đăng nhập lại. |
+| `FORBIDDEN` | Vai trò của bạn không được phép thực hiện thao tác này. | Nhờ người dùng có vai trò phù hợp. Xem [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals). |
+| `FOUR_EYES_VIOLATION` | Bạn đang duyệt bản ghi do chính mình tạo, hoặc khóa ngày mà mình đã tính nháp hoặc đã nhập sao kê. | Một người dùng khác có vai trò người duyệt phải thực hiện. |
+| `WEAK_PASSWORD` | Mật khẩu mới quá ngắn. | Dùng ít nhất 12 ký tự. |
+
+### Ngày định giá
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `FUND_NOT_ONBOARDED` | Quỹ chưa có số liệu Day-0 đã khóa. | Hoàn tất khởi tạo quỹ trước. |
+| `NON_BUSINESS_DAY` | Ngày được chọn không phải ngày giao dịch tại Việt Nam. | Chọn một ngày làm việc. |
+| `OPEN_DAY_EXISTS` | Quỹ còn một ngày khác đang `OPEN` hoặc `SHADOW_NAV_DRAFTED`. | Khóa ngày đó trước. |
+| `INVALID_DAY_SEQUENCE` | Ngày được chọn không phải ngày làm việc kế tiếp sau ngày đã khóa gần nhất. | Mở đúng ngày làm việc kế tiếp. |
+| `DAY_NOT_OPEN`, `DATE_NOT_OPEN`, `NO_OPEN_DAY` | Thao tác cần ngày ở trạng thái `OPEN`. | Mở ngày, hoặc hoàn nguyên ngày đã tính nháp về `OPEN`. |
+| `PENDING_APPROVALS_EXIST` | Vẫn còn mục chờ duyệt trong ngày. | Duyệt hoặc từ chối các mục đó rồi tính nháp lại. |
+| `CONFIRM_ZERO_TRADES_REQUIRED`, `CONFIRM_ZERO_FLOWS_REQUIRED` | Trong ngày không có giao dịch hoặc không có dòng tiền chứng chỉ quỹ, và bạn chưa xác nhận điều đó. | Tích **Confirm Zero Trades** hoặc **Confirm Zero Flows** nếu đúng như vậy. |
+| `MISSING_QUOTES` | Một số mã nắm giữ chưa có giá trong ngày. | Nhập giá còn thiếu, hoặc dùng **Request Override** trên **Daily Valuation**. |
+| `NOT_DRAFTED` | Thao tác cần ngày ở trạng thái `SHADOW_NAV_DRAFTED`. | Tính nháp Shadow NAV trước. |
+
+### Đối chiếu và khóa ngày
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `RECONCILIATION_REQUIRED` | Chưa nhập sao kê của ngân hàng cho ngày đó. | Nhập sao kê. |
+| `PRELIM_RECON_NOT_LOCKABLE` | Sao kê đang hiệu lực là bản sơ bộ. | Nhập sao kê chính thức. |
+| `RECONCILIATION_NOT_READY` | Phiên đối chiếu chưa ở `PENDING_APPROVAL` (thường là `OPEN_BREAKS`). | Xử lý hoặc giải trình các sai lệch. |
+| `RECON_DATE_MISMATCH`, `RECON_FUND_MISMATCH` | Sao kê thuộc ngày khác hoặc quỹ khác. | Nhập đúng file. |
+| `STATEMENT_VALIDATION_FAILED` | File không qua bước kiểm tra trước (sai quỹ hoặc ngày, tổng không khớp, hoặc bố cục thay đổi). | Dùng **Validate File (Pre-Check)** để xem chi tiết. |
+| `PROFILE_REQUIRED`, `PROFILE_NOT_APPROVED` | Sao kê `.xlsx` cần một cấu hình ánh xạ ngân hàng đã được duyệt. | Chọn hoặc duyệt cấu hình. |
+| `FINAL_RECON_EXISTS` | Bạn đang nhập sao kê sơ bộ đè lên sao kê chính thức. | Nhập sao kê chính thức. |
+| `DUPLICATE_STATEMENT` | Chính file này đã là phiên đang hiệu lực. | Không cần làm gì, hoặc nhập file đã sửa. |
+| `RECONCILIATION_IMMUTABLE` | Phiên đối chiếu đã `RECONCILED` hoặc `SUPERSEDED`. | Chỉ ghi chú được trên phiên đang hiệu lực. |
+
+### Lệnh, giao dịch và tuân thủ
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `COMPLIANCE_FAIL_BLOCK` | Một quy tắc cứng của Thông tư 98 chặn lệnh. | Điều chỉnh lệnh. Xem [Quy tắc tuân thủ](/vi/reference/compliance-rules). |
+| `OVERRIDE_REQUIRED` | Lệnh có cảnh báo mềm chưa được duyệt nới. | Đề xuất nới kèm lý do; người duyệt phê duyệt. |
+| `NOT_OVERRIDABLE` | Chỉ kết quả `WARN` mới được nới. | Điều chỉnh lệnh. |
+| `INVALID_LOT_SIZE` | Khối lượng không chia hết cho lô chẵn. | Làm tròn theo lô. |
+| `PRICE_BAND_VIOLATION` | Giá giới hạn nằm ngoài biên độ giá trong ngày. | Đặt giá trong biên độ. |
+| `INSUFFICIENT_TRADABLE_SHARES` | Khối lượng bán lớn hơn số lượng khả dụng. | Giảm khối lượng. Cổ phiếu chờ về không bán được. |
+| `TRADE_DATE_NOT_OPEN` | Ngày giao dịch của lệnh khớp từ công ty chứng khoán không phải ngày đang mở của quỹ. | Nhập giao dịch vào đúng ngày giao dịch. |
+| `ORDER_NOT_FOUND`, `ORDER_NOT_FILLABLE`, `OVERFILL` | Lệnh khớp không ứng với lệnh đã duyệt, hoặc vượt khối lượng còn lại. | Kiểm tra mã tham chiếu lệnh và khối lượng trong file. |
+| `DUPLICATE_BROKER_TRADE_REF`, `DUPLICATE_CLIENT_ORDER_REF` | Mã tham chiếu đã được dùng. | Dùng mã tham chiếu khác. |
+
+### Nhập dữ liệu
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `MISSING_COLUMN` | Thiếu một cột bắt buộc. | So dòng tiêu đề với [Định dạng file nhập](/vi/reference/import-files). |
+| `EMPTY_FILE` | File không có dòng dữ liệu. | Kiểm tra lại file đã chọn. |
+| `UNKNOWN_TICKER`, `UNKNOWN_SECURITY` | Mã chứng khoán chưa có trong danh mục chứng khoán. | Thêm chứng khoán trước, hoặc sửa mã. |
+| `FILE_TOO_LARGE`, `ROW_LIMIT_EXCEEDED` | File vượt 10 MB hoặc 10.000 dòng. | Chia nhỏ file. |
+| `LEGACY_XLS_UNSUPPORTED`, `UNSUPPORTED_FILE_TYPE` | Chỉ nhận `.csv` và `.xlsx`. | Lưu lại dạng `.csv` hoặc `.xlsx`. |
+| `BATCH_NOT_STAGED` | Lô dữ liệu đã được ghi nhận hoặc đã bị từ chối. | Tải lên file mới. |
+| `FORWARD_NAVPS_MISMATCH`, `MISSING_LOCKED_DEALING_NAVPS` | `applied_navps` của dòng tiền không bằng NAVPS đã khóa của ngày giao dịch chứng chỉ quỹ. | Dùng NAVPS đã khóa của ngày giao dịch đó. |
+| `UNIT_MISMATCH` | Với quỹ mở, số chứng chỉ quỹ không bằng số tiền chia NAVPS. | Tính lại `units_delta`. |
+| `DUPLICATE_FILE` | File hóa đơn phí này đã được tải lên. | Từ chối lô trước đó trước. |
+
+### Kỳ kế toán và điều chỉnh
+
+| Mã | Ý nghĩa | Cách xử lý |
+|---|---|---|
+| `PERIOD_LOCKED` | Điều chỉnh nhắm vào tháng đã khóa kỳ. | Hạch toán vào kỳ còn mở. |
+| `PERIOD_DAYS_NOT_LOCKED` | Còn ngày làm việc chưa khóa tính tới cuối kỳ. | Khóa mọi ngày trong kỳ trước. |
+| `LIFO_VIOLATION` | Phải đảo bút toán thủ công mới nhất trước. | Đảo bút toán mới hơn trước. |
+| `REASON_REQUIRED` | Thao tác này bắt buộc nhập lý do. | Nhập lý do. |

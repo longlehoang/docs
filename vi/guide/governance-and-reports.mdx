@@ -1,0 +1,106 @@
+---
+title: "Quyết toán phí, khóa kỳ, xuất báo cáo và kiểm toán"
+description: "Quyết toán hóa đơn phí hằng tháng, khóa kỳ kế toán, tải báo cáo tháng và hồ sơ kiểm toán, xem nhật ký thao tác, quản lý người dùng và lịch giao dịch."
+sidebarTitle: "Quản trị và báo cáo"
+keywords: ["quản trị", "báo cáo", "hóa đơn phí", "quyết toán phí", "khóa kỳ kế toán", "báo cáo tháng", "hồ sơ kiểm toán", "nhật ký thao tác", "quản lý người dùng", "lịch giao dịch"]
+icon: "shield-check"
+---
+
+Màn hình **Governance & Reports** (địa chỉ `/governance`) gồm các việc cuối tháng và kiểm soát trong X-Invest: quyết toán hóa đơn phí của Ngân hàng lưu ký và công ty quản lý với số đã trích trước, khóa các tháng đã xong, tải các báo cáo Excel mà kiểm toán và cơ quan quản lý yêu cầu, và xem nhật ký thao tác. Với vai trò `ADMIN`, cùng địa chỉ này hiển thị quản lý người dùng và lịch giao dịch, dưới nhãn menu **Governance & Admin**.
+
+## Ai dùng màn hình này
+
+| Vai trò | Thấy và làm gì |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Tải hóa đơn phí, gửi quyết toán phí, yêu cầu khóa kỳ, tải báo cáo, xem nhật ký thao tác. |
+| `COMPLIANCE_CHECKER` | Duyệt hoặc từ chối quyết toán phí và khóa kỳ, tải báo cáo, xem toàn bộ nhật ký thao tác. |
+| `PORTFOLIO_MANAGER` | Tải báo cáo và xem nhật ký thao tác nghiệp vụ. Thẻ phí và khóa kỳ hiển thị "Operations & Checker only". |
+| `ADMIN` | Chỉ có **User Administration**, **Trading Calendar Editor** và nhật ký về người dùng, lịch. Không truy cập dữ liệu quỹ. |
+
+Quyết toán phí và khóa kỳ tuân theo [kiểm soát 4 mắt](/vi/get-started/roles-and-approvals): Checker phải khác người gửi yêu cầu.
+
+## Quyết toán phí của tháng
+
+Trong tháng, X-Invest trích trước phí hằng ngày. Khi nhận hóa đơn, bạn quyết toán: X-Invest so sánh hóa đơn với tổng đã trích và ghi nhận khoản thanh toán.
+
+<Warning>
+Quyết toán phí khi ngày định giá đang `OPEN`, trước khi tính nháp Shadow NAV. Ngày quyết toán phải là ngày định giá đang mở (nếu không báo `DATE_NOT_OPEN`).
+</Warning>
+
+<Steps>
+  <Step title="Tải hóa đơn">
+    Với vai trò `FUND_OPERATIONS`, ở **Monthly Fee Invoices, True-Ups & Settlements**, chọn file tại **Custodian Fee Invoice CSV** và nhấn **Upload Fee Invoice**.
+  </Step>
+  <Step title="Xem các dòng chờ">
+    Các dòng chờ hiển thị **Billing Month**, **Fee Type**, **Invoice Amount (VND)**, **Ref**, **Due Date** và **Flags**.
+  </Step>
+  <Step title="Gửi">
+    Nhấn **Submit All Staged Settlements**. X-Invest tạo một bản quyết toán cho mỗi dòng với trạng thái `PENDING` và tính chênh lệch giữa hóa đơn và số đã trích.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác xem bảng quyết toán (**Month**, **Fee Type**, **Accrued (VND)**, **Invoice (VND)**, **Variance (VND)**, **Settled Date**, **Ref**, **Status**) và nhấn **Approve** hoặc **Reject** trên từng dòng. Khi duyệt, khoản thanh toán phí được ghi vào sổ của quỹ.
+  </Step>
+</Steps>
+
+Nếu không có file, nhập từng khoản phí bằng tay với **Billing Month**, **Fee Type**, **Invoice Amt (VND)**, **Invoice Ref** và **Settled Date**, rồi nhấn **Manual Fee Settlement**.
+
+Tải cùng một file hóa đơn hai lần bị từ chối với `DUPLICATE_FILE`. Quyết toán thứ hai cho cùng tháng, loại phí và ngày bị từ chối với `DUPLICATE_FEE_SETTLEMENT`.
+
+## Khóa một tháng
+
+Khóa kỳ đóng một tháng kế toán. Sau đó, không điều chỉnh kỳ trước nào được nhắm vào ngày trong tháng đó.
+
+<Steps>
+  <Step title="Khóa mọi ngày trước">
+    Mọi ngày làm việc đến cuối tháng phải đã `LOCKED` ở [Daily Valuation](/vi/guide/daily-shadow-nav). Nếu không, X-Invest từ chối với `PERIOD_DAYS_NOT_LOCKED`.
+  </Step>
+  <Step title="Yêu cầu khóa kỳ">
+    Với vai trò `FUND_OPERATIONS`, ở **Monthly Period Locks**, đặt **Period End Date** và nhấn **Request Period Lock**. Yêu cầu chờ ở `PENDING`.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác nhấn **Approve Lock**. Trạng thái chuyển sang `LOCKED`.
+  </Step>
+</Steps>
+
+## Tải báo cáo
+
+**Excel Summary & Compliance Audit Pack** có hai file Excel cho quỹ đang chọn. Mọi vai trò nghiệp vụ đều tải được.
+
+| Báo cáo | Đầu vào | Các sheet |
+| :--- | :--- | :--- |
+| **Download Monthly Summary (.xlsx)** | **Monthly Summary (YYYY-MM)** | `Performance_Summary`, `Fee_Reconciliation`, `Compliance_Summary` |
+| **Download Audit Pack (.xlsx)** | **Audit Pack From** và **Audit Pack To** | `1_Circular98_Compliance_Log`, `2_Shadow_NAV_Recon_Register`, `3_Holdings_Cost_RealizedPnL` |
+
+Hồ sơ kiểm toán chứa ba loại tài liệu mà đợt thanh tra thường yêu cầu: mọi lần kiểm tra tuân thủ Thông tư 98, mọi Shadow NAV kèm kết quả đối chiếu với Ngân hàng lưu ký, và danh mục nắm giữ kèm giá vốn bình quân và lãi lỗ đã thực hiện.
+
+## Xem nhật ký thao tác
+
+Mọi thao tác trong X-Invest được ghi vào nhật ký không thể sửa. **Role-Partitioned Audit Trail** hiển thị nhật ký với các cột **ID**, **Occurred At**, **Entity Type**, **Action**, **Entity ID** và **After Summary**. Dùng bộ lọc loại đối tượng (ví dụ `PIPELINE_DAY`, `ORDER`, `RECONCILIATION`, `FEE_SETTLEMENT`) và nhấn **Refresh**.
+
+Phạm vi bạn thấy phụ thuộc vai trò:
+
+| Vai trò | Bản ghi hiển thị |
+| :--- | :--- |
+| `PORTFOLIO_MANAGER`, `FUND_OPERATIONS` | Bản ghi nghiệp vụ quỹ. Không gồm `USER` hay `CALENDAR`. |
+| `COMPLIANCE_CHECKER` | Mọi bản ghi. |
+| `ADMIN` | Chỉ bản ghi `USER` và `CALENDAR`. |
+
+Truy vấn loại đối tượng ngoài phạm vi của bạn trả về `FORBIDDEN`.
+
+## Quản lý người dùng (ADMIN)
+
+**User Administration** liệt kê **Email**, **Full Name**, **Role**, **TOTP**, **Active** và **Actions**.
+
+- **Tạo người dùng**: nhập **Email**, **Full Name**, **Password (12+ chars)** và **Role**, rồi nhấn **Create User**. Mật khẩu ngắn hơn 12 ký tự bị từ chối với `WEAK_PASSWORD`.
+- **Deactivate** (tạm khóa) hoặc **Activate** (kích hoạt) tài khoản trên dòng của nó.
+- **Reset TOTP** xóa ứng dụng xác thực 2 bước của người dùng, ví dụ khi mất điện thoại. Người dùng thiết lập lại sau khi đăng nhập.
+
+## Sửa lịch giao dịch (ADMIN)
+
+**Trading Calendar Editor** quy định ngày nào là ngày làm việc. Chọn **Date**, tick **Business Day** hoặc để trống nếu là ngày nghỉ, thêm **Holiday Name** nếu muốn, rồi nhấn **Save Calendar Day**. X-Invest dùng lịch này cho ngày thanh toán (T+2) và để đếm số ngày trích trước. Không thể sửa ngày bằng hoặc trước ngày định giá muộn nhất mà bất kỳ quỹ nào đã bắt đầu (`CALENDAR_LOCKED`).
+
+## Trang liên quan
+
+- [Daily Valuation](/vi/guide/daily-shadow-nav) cho điều chỉnh kỳ trước.
+- [Vai trò và phê duyệt](/vi/get-started/roles-and-approvals) để biết mỗi vai trò làm được gì.
+- [Trạng thái](/vi/reference/statuses) cho trạng thái quyết toán phí và khóa kỳ.

@@ -1,0 +1,250 @@
+---
+title: "The daily valuation cycle, from open to locked"
+description: "Follow one fund through one business day in X-Invest: open the day, load inputs, draft the Shadow NAV, reconcile with the custodian and lock the result."
+sidebarTitle: "Daily cycle"
+icon: "refresh-cw"
+keywords: ["daily cycle", "valuation day", "OPEN", "SHADOW_NAV_DRAFTED", "LOCKED", "pipeline", "lock day", "revert"]
+---
+
+In X-Invest every fund has one valuation day per business day, and that day moves through three states: `OPEN`, `SHADOW_NAV_DRAFTED` and `LOCKED`. Fund operations staff open the day and draft the fund's value, the custodian bank's statement is compared with it, and an independent checker locks the result so it can never change. This page explains each state, who moves the day forward and what must be true at each step.
+
+## The three states
+
+Before anyone opens it, a day has no record yet. Screens show this as `NOT_OPENED`.
+
+| State | Meaning | Who moves it on |
+| --- | --- | --- |
+| `NOT_OPENED` | Nobody has started this fund's day yet. | Ops selects **Open Valuation Day**. |
+| `OPEN` | The day is in progress. Prices, trades, fund flows and corrections are being loaded. | Ops selects **Draft Valuation**. |
+| `SHADOW_NAV_DRAFTED` | X-Invest has calculated a draft Shadow NAV (the company's own fund value). It now waits for the custodian statement and the checker. | The checker locks it, or Ops reverts it to `OPEN`. |
+| `LOCKED` | The checker approved the day. The Shadow NAV snapshot is final and cannot be edited or deleted. | Nobody. The next business day can now open. |
+
+Terms such as Shadow NAV, accrual and break are explained in the [Glossary](/en/reference/glossary).
+
+## Step through one day
+
+Select a step, or use **Back** and **Next**.
+
+<DailyCycleSteps />
+
+<Visibility for="agents">
+
+| Step | State after the step | Who | Screen | What happens |
+| --- | --- | --- | --- | --- |
+| 1. Open the day | `OPEN` | Fund operations | Daily Valuation | Opens day T, settles due trades, coupons, deposits and flows, and applies corporate actions whose ex-date has arrived. |
+| 2. Load the day's inputs | `OPEN` | Fund operations, portfolio manager, checker | Market Data & Imports, Portfolio & Orders, Daily Valuation | Commit prices and bond valuations, import executed trades and fund flows, approve all pending requests. |
+| 3. Draft the Shadow NAV | `SHADOW_NAV_DRAFTED` | Fund operations | Daily Valuation | Posts the day's accruals and stores a DRAFT snapshot with GAV, liabilities, NAV, units and NAVPS. |
+| 4. Reconcile with the custodian | `SHADOW_NAV_DRAFTED` | Fund operations | Custodian Reconciliation | Imports the custodian statement, lists breaks, and sets the reconciliation to OPEN_BREAKS or PENDING_APPROVAL. |
+| 5. Fix internal errors (only if needed) | `OPEN` | Fund operations | Daily Valuation | Revert to OPEN reverses the draft accruals and supersedes the draft snapshot and reconciliation. |
+| 6. Approve and lock | `LOCKED` | Compliance checker | Custodian Reconciliation or Daily Valuation | Locks the snapshot, marks the reconciliation RECONCILED and the day LOCKED. |
+
+</Visibility>
+
+## Step 1: open the day
+
+Ops selects the fund and date in the top bar, goes to **Daily Valuation** and selects **Open Valuation Day**. X-Invest refuses to open the day when:
+
+- the date is not a business day in the trading calendar (`NON_BUSINESS_DAY`);
+- the fund has another day still `OPEN` or `SHADOW_NAV_DRAFTED` (`OPEN_DAY_EXISTS`);
+- the fund has not finished onboarding with a locked opening day (`FUND_NOT_ONBOARDED`);
+- the date is not the next business day after the last locked day (`INVALID_DAY_SEQUENCE`). Days must be opened in order, without gaps.
+
+When the day opens, X-Invest automatically:
+
+1. settles trades whose settlement date has arrived;
+2. books bond coupons and bond maturities that fall due;
+3. matures term deposits and applies scheduled rollovers;
+4. settles subscription and redemption flows that fall due;
+5. applies corporate actions whose ex-date has arrived, and processes due rights payments and share listings.
+
+## Step 2: load the day's inputs
+
+While the day is `OPEN`, the team brings in everything that affects the fund's value:
+
+- Ops imports and commits end-of-day equity prices and bond valuations on **Market Data & Imports**. See [Market data and imports](/en/guide/ingestion).
+- The PM submits orders and the checker approves them on **Portfolio & Orders**. Ops then imports the broker's executed trades. See [Portfolio and orders](/en/guide/portfolio-and-rebalance).
+- Ops imports or adds the day's subscriptions and redemptions (fund flows).
+- Ops requests price overrides, reversals or prior-period adjustments when needed, and the checker approves them on **Daily Valuation**. See [Daily Shadow NAV](/en/guide/daily-shadow-nav).
+
+## Step 3: draft the Shadow NAV
+
+On **Daily Valuation**, Ops selects **Draft Valuation**. If the fund had no trades or no flows that day, Ops first ticks **Confirm Zero Trades** or **Confirm Zero Flows**, so that "nothing happened" is a deliberate statement and not a forgotten import.
+
+X-Invest refuses to draft when:
+
+| Code | Reason |
+| --- | --- |
+| `DAY_NOT_OPEN` | The day is not in `OPEN` state. |
+| `PENDING_APPROVALS_EXIST` | Something for this fund still waits for the checker: manual trades, price overrides, term deposits, corporate action elections, reversals, fee settlements, prior-period adjustments, security blocks or fee refunds. |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | No trades exist for the day and **Confirm Zero Trades** is not ticked. |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | No flows exist for the day and **Confirm Zero Flows** is not ticked. |
+| `MISSING_QUOTES` | One or more holdings have no valuation price for the day. The message lists them. |
+| `ZERO_OUTSTANDING_UNITS` | The fund has no units outstanding. |
+
+When the draft succeeds, X-Invest posts the day's interest and fee accruals and stores a draft snapshot showing **GAV (VND)**, **Total Liabilities (VND)**, **NAV (VND)**, **Outstanding Units** and **NAVPS (VND)**. The day becomes `SHADOW_NAV_DRAFTED`.
+
+## Step 4: reconcile with the custodian bank
+
+On **Custodian Reconciliation**, Ops imports the custodian bank's end-of-day statement for the same fund and date. The day must be `SHADOW_NAV_DRAFTED`. Ops chooses the **Statement Stage**:
+
+- **Final Statement** (`FINAL`): the bank's final figures. Only a final statement can lead to a lock.
+- **Preliminary Statement** (`PRELIM`): an early version, useful to find problems before the final file arrives. A preliminary import cannot replace an active final one.
+
+X-Invest compares cash, holdings, fee accruals, GAV, liabilities, NAV, outstanding units and NAVPS. Each difference is a break, and each break is either within the fund's tolerance or out of tolerance. The reconciliation then has one of two statuses:
+
+- `OPEN_BREAKS`: at least one out-of-tolerance break has no resolution note. The day cannot be locked.
+- `PENDING_APPROVAL`: every difference is within tolerance, or every out-of-tolerance break has a resolution note. The checker can lock.
+
+Writing a resolution note on the last unexplained break moves the status from `OPEN_BREAKS` to `PENDING_APPROVAL` automatically. If the bank sends a corrected file, importing it replaces the previous run, which becomes `SUPERSEDED`. See [Custodian reconciliation](/en/guide/custodian-reconciliation).
+
+## Step 5: revert to OPEN when the error is yours
+
+If a break shows that X-Invest's own data is wrong (a missing trade, a wrong price, a forgotten fee), Ops types a reason and selects **Revert to OPEN** on **Daily Valuation**. X-Invest then:
+
+- reverses the draft's accrual entries;
+- marks the draft snapshot, the active reconciliation and the day's price overrides as superseded;
+- clears the **Confirm Zero Trades** and **Confirm Zero Flows** ticks.
+
+Fix the data, draft again, and import the custodian statement again.
+
+<Warning>
+Revert works only on a `SHADOW_NAV_DRAFTED` day. A `LOCKED` day cannot be reverted. Corrections to a locked day go through a prior-period adjustment on a later open day.
+</Warning>
+
+## Step 6: approve and lock
+
+The checker selects **Checker: Approve & Lock Day** on **Custodian Reconciliation**, or **Checker: Lock Day** on **Daily Valuation**. X-Invest locks only when all of these are true:
+
+| Requirement | Error code if not met |
+| --- | --- |
+| The day is `SHADOW_NAV_DRAFTED`. | `NOT_DRAFTED` |
+| A draft snapshot exists. | `NO_DRAFT_SNAPSHOT` |
+| A custodian statement has been imported. | `RECONCILIATION_REQUIRED` |
+| The statement is a final one, not preliminary. | `PRELIM_RECON_NOT_LOCKABLE` |
+| The reconciliation status is `PENDING_APPROVAL`. | `RECONCILIATION_NOT_READY` |
+| The checker is neither the person who drafted the NAV nor the person who imported the statement. | `FOUR_EYES_VIOLATION` |
+
+When the lock succeeds, the snapshot becomes `LOCKED`, the reconciliation becomes `RECONCILED` and the day becomes `LOCKED`. The fund can now open its next business day.
+
+## A typical day
+
+<Note>
+These times come from the X-Invest design, not from settings in the system. Nothing in X-Invest enforces them. All times are Vietnam time (ICT, UTC+7).
+</Note>
+
+| Time (ICT) | What usually happens |
+| --- | --- |
+| 08:30 to 09:00 | Ops opens the day and imports the day's subscription and redemption totals, so the PM sees today's investable cash. |
+| 09:00 to 14:45 | During trading hours the PM checks compliance, submits orders, the checker approves them, and approved orders go to the broker. |
+| 15:00 to 17:30 | After the close, Ops imports executed trades and end-of-day prices, drafts the Shadow NAV, imports the custodian statement, resolves breaks, and the checker locks the day. |
+
+## Watch for problems
+
+The [DMR summary](/en/guide/dmr-summary) shows an alert for each fund whose day is drafted but not yet ready to lock. The [alert codes](/en/reference/alert-codes) and [statuses](/en/reference/statuses) reference pages list every code on this page.
+
+export const DailyCycleSteps = () => {
+  const steps = [
+    {
+      title: "Open the day",
+      state: "OPEN",
+      who: "Fund operations",
+      screen: "Daily Valuation",
+      detail: "Select Open Valuation Day. X-Invest settles trades, coupons, deposits and flows that fall due today, and applies corporate actions whose ex-date has arrived. Days open strictly in order, one business day after the last locked day."
+    },
+    {
+      title: "Load inputs",
+      state: "OPEN",
+      who: "Ops, portfolio manager, checker",
+      screen: "Market Data & Imports, Portfolio & Orders",
+      detail: "Commit end-of-day prices and bond valuations, import executed trades and fund flows, and have the checker clear every pending approval for the fund."
+    },
+    {
+      title: "Draft Shadow NAV",
+      state: "SHADOW_NAV_DRAFTED",
+      who: "Fund operations",
+      screen: "Daily Valuation",
+      detail: "Tick Confirm Zero Trades or Confirm Zero Flows if nothing happened, then select Draft Valuation. X-Invest posts accruals and stores a draft snapshot: GAV, liabilities, NAV, units and NAVPS."
+    },
+    {
+      title: "Reconcile",
+      state: "SHADOW_NAV_DRAFTED",
+      who: "Fund operations",
+      screen: "Custodian Reconciliation",
+      detail: "Import the custodian statement. Out-of-tolerance breaks without a resolution note give OPEN_BREAKS. When every break is within tolerance or explained, the status becomes PENDING_APPROVAL."
+    },
+    {
+      title: "Revert if needed",
+      state: "OPEN",
+      who: "Fund operations",
+      screen: "Daily Valuation",
+      detail: "Only when X-Invest's own data is wrong: type a reason and select Revert to OPEN. The draft accruals are reversed and the draft snapshot and reconciliation are superseded. Fix the data and draft again."
+    },
+    {
+      title: "Approve and lock",
+      state: "LOCKED",
+      who: "Compliance checker",
+      screen: "Custodian Reconciliation",
+      detail: "Select Checker: Approve & Lock Day. Needs a FINAL statement with status PENDING_APPROVAL, and a checker who neither drafted the NAV nor imported the statement. The day and snapshot become LOCKED for good."
+    }
+  ];
+  const stateColor = {
+    OPEN: "#3b82f6",
+    SHADOW_NAV_DRAFTED: "#d97706",
+    LOCKED: "#16a34a"
+  };
+  const [active, setActive] = useState(0);
+  const step = steps[active];
+  const navButton = {
+    padding: "6px 12px",
+    borderRadius: 8,
+    border: "1px solid rgba(127,127,127,.35)",
+    background: "transparent",
+    color: "inherit",
+    font: "inherit",
+    cursor: "pointer"
+  };
+  return (
+    <div className="not-prose" style={{ border: "1px solid rgba(127,127,127,.25)", borderRadius: 12, padding: 16 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
+        {steps.map((s, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => setActive(i)}
+            aria-pressed={i === active}
+            style={{
+              textAlign: "left",
+              padding: 10,
+              borderRadius: 8,
+              font: "inherit",
+              color: "inherit",
+              cursor: "pointer",
+              minWidth: 0,
+              border: i === active ? "2px solid " + stateColor[s.state] : "1px solid rgba(127,127,127,.3)",
+              background: i === active ? "rgba(127,127,127,.10)" : "transparent",
+              opacity: i > active ? 0.6 : 1
+            }}
+          >
+            <div style={{ fontSize: 12, opacity: 0.7 }}>Step {i + 1}</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{s.title}</div>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 16, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+        <span style={{ fontSize: 13, opacity: 0.75 }}>State after this step:</span>
+        <span style={{ fontFamily: "monospace", fontSize: 13, padding: "2px 8px", borderRadius: 6, border: "1px solid " + stateColor[step.state], color: stateColor[step.state] }}>
+          {step.state}
+        </span>
+      </div>
+      <div style={{ marginTop: 10, display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 8, fontSize: 14 }}>
+        <div style={{ minWidth: 0 }}><span style={{ opacity: 0.7 }}>Who: </span><strong>{step.who}</strong></div>
+        <div style={{ minWidth: 0 }}><span style={{ opacity: 0.7 }}>Screen: </span><strong>{step.screen}</strong></div>
+      </div>
+      <p style={{ margin: "12px 0", fontSize: 14, lineHeight: 1.6 }}>{step.detail}</p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" style={navButton} disabled={active === 0} onClick={() => setActive(active - 1)}>Back</button>
+        <button type="button" style={navButton} disabled={active === steps.length - 1} onClick={() => setActive(active + 1)}>Next</button>
+      </div>
+    </div>
+  );
+};

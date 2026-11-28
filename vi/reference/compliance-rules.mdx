@@ -1,0 +1,102 @@
+---
+title: "Quy tắc tuân thủ Thông tư 98 trong X-Invest"
+description: "Các quy tắc hạn mức đầu tư X-Invest kiểm tra trước và sau giao dịch, hạn mức mặc định theo quỹ, chế độ áp dụng và cách duyệt nới cảnh báo."
+sidebarTitle: "Quy tắc tuân thủ"
+icon: "shield-check"
+keywords: ["Thông tư 98", "tuân thủ", "ISSUER_GAV_CAP", "GROUP_GAV_CAP", "ISSUER_SHARES_CAP", "HARD_BLOCK", "SOFT_WARN_OVERRIDE", "PASSIVE_TRACK", "nới cảnh báo", "vi phạm"]
+---
+
+X-Invest kiểm tra hạn mức đầu tư của từng quỹ theo Thông tư 98/2020/TT-BTC của UBCKNN hai lần: **trước giao dịch**, khi có lệnh hoặc khoản tiền gửi được đề xuất, và **sau giao dịch**, khi Shadow NAV trong ngày được tính nháp. Mỗi quỹ có bộ quy tắc riêng. Ops đề xuất quy tắc và người duyệt tuân thủ phê duyệt trước khi quy tắc có hiệu lực. Trang này giải thích từng loại quy tắc, hạn mức cài sẵn cho các quỹ mẫu và cách xử lý khi vi phạm.
+
+## Khi nào quy tắc được kiểm tra
+
+| Kiểm tra | Thời điểm chạy | Đối tượng kiểm tra | Kết quả có thể |
+|---|---|---|---|
+| Trước giao dịch | **Run Compliance Check** trên **Portfolio & Orders**, khi đặt lệnh, xem trước tái cân bằng, nhập giao dịch OTC thủ công, đặt mới và gia hạn tiền gửi. | Danh mục giả định sau khi các giao dịch đề xuất được thực hiện. | `PASS`, `WARN`, `FAIL_BLOCK` |
+| Sau giao dịch | Mỗi lần Ops tính nháp Shadow NAV. | Kết quả định giá nháp của ngày. | `PASS`, `WARN` |
+
+Vi phạm trước giao dịch do chính giao dịch đề xuất gây ra là vi phạm **chủ động** (active). Vi phạm sau giao dịch, do biến động giá, sự kiện quyền hoặc dòng tiền chứng chỉ quỹ thay vì quyết định giao dịch, là vi phạm **bị động** (passive).
+
+## Chế độ áp dụng
+
+Mỗi quy tắc có một chế độ áp dụng.
+
+| Chế độ | Vi phạm trước giao dịch | Vi phạm sau giao dịch |
+|---|---|---|
+| `HARD_BLOCK` | `FAIL_BLOCK`. Lệnh không thể đặt hoặc duyệt (`COMPLIANCE_FAIL_BLOCK`). | `WARN`, bị động |
+| `SOFT_WARN_OVERRIDE` | `WARN`. Lệnh vẫn đặt được, nhưng cần đề xuất nới được duyệt thì người duyệt mới duyệt được lệnh. | `WARN`, bị động |
+| `PASSIVE_TRACK` | Không kiểm tra trước giao dịch. | `WARN`, bị động |
+
+<Note>
+  Với các hạn mức tập trung (`ISSUER_GAV_CAP`, `ISSUER_SHARES_CAP`, `GROUP_GAV_CAP`, `ASSET_CLASS_CAP`), lệnh mua làm tăng một tỷ trọng vốn đã vượt hạn mức luôn bị `FAIL_BLOCK`, kể cả ở chế độ `SOFT_WARN_OVERRIDE`. Giao dịch chỉ làm giảm tỷ trọng thì được chấp nhận.
+</Note>
+
+## Các loại quy tắc
+
+Mọi tỷ lệ tính trên [GAV](/vi/reference/glossary#gav-tav), trừ khi quy tắc ghi khác. "Giá trị đo" là con số X-Invest ghi lại trong mỗi kết quả kiểm tra.
+
+| Mã quy tắc | Giới hạn điều gì | Giá trị đo | Trường hạn mức |
+|---|---|---|---|
+| `ISSUER_GAV_CAP` | Tỷ trọng vào một tổ chức phát hành: cổ phiếu và trái phiếu theo giá thị trường, cộng tiền gửi tại ngân hàng đó theo gốc và lãi dự thu. Chứng khoán không có tổ chức phát hành, như trái phiếu chính phủ, không được tính. | Tỷ trọng tổ chức phát hành ÷ GAV × 100 | Tối đa % |
+| `ISSUER_SHARES_CAP` | Tỷ lệ sở hữu cổ phiếu của quỹ tại một tổ chức phát hành. | Số cổ phiếu nắm giữ ÷ số cổ phiếu đang lưu hành × 100 | Tối đa % |
+| `GROUP_GAV_CAP` | Tỷ trọng vào một nhóm tổ chức phát hành có liên quan (nhóm người có liên quan khai báo trong danh mục tổ chức phát hành). | Tỷ trọng nhóm ÷ GAV × 100 | Tối đa % |
+| `ASSET_CLASS_CAP` | Tỷ trọng của một hoặc nhiều loại tài sản (`EQUITY`, `BOND`, `TERM_DEPOSIT`, `CASH`). | Giá trị loại tài sản ÷ GAV × 100 | Tối đa % |
+| `CASH_SUFFICIENCY` | Có đủ tiền cho các lệnh mua đề xuất hay không. Chỉ kiểm tra trước giao dịch. | Tiền mua và phí ÷ [tiền có thể giải ngân](/vi/reference/glossary#investable-cash) × 100. Vi phạm khi trên 100. | Không có |
+| `BLOCKED_ISSUER_SECURITY` | Mua chứng khoán hoặc tổ chức phát hành nằm trong danh sách chặn của quỹ, gửi tiền vào ngân hàng bị chặn, hoặc mua cổ phiếu không có trong danh sách cho phép khi quỹ có danh sách này. | Tỷ trọng vị thế trên GAV | Dùng danh sách tuân thủ |
+| `CASH_TD90_FLOOR` | Mức tối thiểu tài sản thanh khoản: tiền (tiền theo ngày giao dịch trừ lệnh mua đang mở) cộng tiền gửi đáo hạn trong vòng 90 ngày. | Tài sản thanh khoản ÷ GAV × 100 | Tối thiểu % |
+| `MIN_LISTING_AGE` | Mua cổ phiếu mới niêm yết quá gần đây. | Số ngày kể từ ngày niêm yết | Tối thiểu, tính bằng ngày |
+| `DISCLOSURE_THRESHOLD` | Tỷ lệ sở hữu vượt qua ngưỡng công bố thông tin (mặc định 5%) theo cả hai chiều, hoặc vượt qua một mốc 1% khi đang ở trên ngưỡng. Kiểm tra cho riêng quỹ và cho tất cả quỹ trong X-Invest cộng lại. Chỉ cảnh báo. | Số cổ phiếu nắm giữ ÷ số cổ phiếu đang lưu hành × 100 | Trường tối thiểu chứa ngưỡng |
+| `ETF_DRIFT` | Mức lệch tỷ trọng của ETF so với chỉ số tham chiếu. Chỉ kiểm tra sau giao dịch. | [Độ lệch](/vi/reference/glossary#drift) tuyệt đối lớn nhất trong các mã thành phần | Tối đa % |
+
+## Hạn mức cài sẵn cho các quỹ mẫu
+
+Bộ dữ liệu thực tế cài các quy tắc sau cho bốn quỹ `XI`. Hạn mức thực tế của bạn lấy từ điều lệ của từng quỹ. Thay đổi hạn mức trong danh sách quy tắc trên **Portfolio & Orders**, mục **Compliance Checks, Rules & Overrides**.
+
+| Quy tắc | `XIEQF` | `XIBAL` | `XIVN30` | `XIBOND` | Chế độ |
+|---|---|---|---|---|---|
+| `ISSUER_GAV_CAP` | 20% | 20% | 20% | 20% | `HARD_BLOCK` |
+| `ISSUER_SHARES_CAP` | 10% | 10% | 10% | | `HARD_BLOCK` |
+| `GROUP_GAV_CAP` | 30% | 30% | 30% | 30% | `HARD_BLOCK` |
+| `ASSET_CLASS_CAP` | Cổ phiếu 95% | Cổ phiếu 72% | | Trái phiếu 85% | `SOFT_WARN_OVERRIDE` |
+| `CASH_SUFFICIENCY` | Có | Có | Có | Có | `HARD_BLOCK` |
+| `BLOCKED_ISSUER_SECURITY` | Có | Có | Có | Có | `HARD_BLOCK` |
+| `CASH_TD90_FLOOR` | 2% | 3% | | 5% | `SOFT_WARN_OVERRIDE` |
+| `MIN_LISTING_AGE` | 180 ngày | 180 ngày | | | `SOFT_WARN_OVERRIDE` |
+| `DISCLOSURE_THRESHOLD` | 5% | 5% | 5% | | `PASSIVE_TRACK` |
+| `ETF_DRIFT` | | | 5% | | `PASSIVE_TRACK` |
+
+Các quỹ kiểm thử 5 ngày dùng bộ quy tắc nhỏ hơn: `ISSUER_GAV_CAP` 20% (30% với `XVN30-ETF`), `ISSUER_SHARES_CAP` 10%, `GROUP_GAV_CAP` 30%, `CASH_SUFFICIENCY`, `ASSET_CLASS_CAP` cổ phiếu 85% cho hai quỹ mở, và `ETF_DRIFT` 5% cho `XVN30-ETF`.
+
+## Vi phạm bị động và hạn khắc phục
+
+Khi kiểm tra sau giao dịch phát hiện vi phạm, X-Invest ghi nhận:
+
+- **Ngày vi phạm đầu tiên**: ngày vi phạm bắt đầu. Nếu cùng quy tắc và phạm vi đó đã vi phạm vào ngày đã khóa trước, ngày cũ được giữ lại.
+- **Hạn khắc phục**: ba tháng lịch sau ngày vi phạm đầu tiên. Nếu tháng đó ngắn hơn, dùng ngày cuối tháng.
+- **Quá hạn**: được đánh dấu khi ngày định giá đã qua hạn khắc phục.
+
+Vi phạm bị động không chặn thao tác nào. Chúng được ghi nhận để theo dõi và xuất hiện trong nhật ký tuân thủ của báo cáo hồ sơ kiểm toán (audit pack).
+
+## Nới một cảnh báo mềm
+
+<Steps>
+  <Step title="Người quản lý danh mục đề xuất nới">
+    Trên **Portfolio & Orders**, mục **Compliance Checks, Rules & Overrides**, PM chọn kết quả `WARN`, ghi lý do và chọn **Request Override**. Lý do là bắt buộc. Chỉ kết quả `WARN` mới được nới.
+  </Step>
+  <Step title="Người duyệt tuân thủ phê duyệt hoặc từ chối">
+    Người duyệt xem lý do và phê duyệt hoặc từ chối đề xuất. Người duyệt không được là người đã đề xuất.
+  </Step>
+  <Step title="Lệnh có thể được duyệt">
+    Khi đề xuất nới được duyệt, kết quả kiểm tra chuyển sang `OVERRIDDEN` và người duyệt có thể duyệt lệnh.
+  </Step>
+</Steps>
+
+## Danh sách chặn và danh sách cho phép
+
+Quy tắc `BLOCKED_ISSUER_SECURITY` đọc các danh sách tuân thủ của quỹ:
+
+- `ISSUER_BLOCK`: không mua bất kỳ chứng khoán nào của tổ chức phát hành này, và không gửi tiền vào đó nếu là ngân hàng.
+- `SECURITY_BLOCK`: không mua mã chứng khoán này.
+- `SECURITY_WHITELIST`: khi quỹ có ít nhất một mã trong danh sách cho phép, quỹ chỉ được mua cổ phiếu có trong danh sách.
+
+Ops thêm và gỡ các mục trong danh sách, người duyệt phê duyệt từng thay đổi.

@@ -64,7 +64,8 @@
                 "pages": [
                   "en/reference/glossary",
                   "en/reference/alert-codes",
-                  "en/reference/statuses"
+                  "en/reference/statuses",
+                  "en/reference/compliance-rules"
                 ]
               }
             ]
@@ -129,7 +130,8 @@
                 "pages": [
                   "vi/reference/glossary",
                   "vi/reference/alert-codes",
-                  "vi/reference/statuses"
+                  "vi/reference/statuses",
+                  "vi/reference/compliance-rules"
                 ]
               }
             ]

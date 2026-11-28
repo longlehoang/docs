@@ -1,0 +1,102 @@
+---
+title: "Circular 98 compliance rules in X-Invest"
+description: "The investment limit rules X-Invest checks before and after trading, their default limits per fund, enforcement modes and how overrides are approved."
+sidebarTitle: "Compliance rules"
+icon: "shield-check"
+keywords: ["Circular 98", "compliance", "ISSUER_GAV_CAP", "GROUP_GAV_CAP", "ISSUER_SHARES_CAP", "HARD_BLOCK", "SOFT_WARN_OVERRIDE", "PASSIVE_TRACK", "override", "breach"]
+---
+
+X-Invest checks each fund's investment limits under SSC Circular 98/2020/TT-BTC twice: **before trading**, when an order or deposit is proposed, and **after trading**, when the day's Shadow NAV is drafted. Each fund has its own set of rules. Ops proposes a rule and a compliance checker approves it before it takes effect. This page explains every rule type, the limits seeded for the sample funds, and how a breach is handled.
+
+## When rules are checked
+
+| Check | When it runs | What it looks at | Possible results |
+|---|---|---|---|
+| Pre-trade | **Run Compliance Check** on **Portfolio & Orders**, order submission, rebalance preview, manual OTC trades, and term deposit placements and rollovers. | The portfolio as it would be if the proposed trades went through. | `PASS`, `WARN`, `FAIL_BLOCK` |
+| Post-trade | Every time Ops drafts the Shadow NAV. | The drafted valuation for the day. | `PASS`, `WARN` |
+
+A pre-trade breach caused by the proposed trade is an **active** breach. A post-trade breach, caused by price moves, corporate actions or fund flows rather than a decision to trade, is a **passive** breach.
+
+## Enforcement modes
+
+Each rule has one enforcement mode.
+
+| Mode | Pre-trade breach | Post-trade breach |
+|---|---|---|
+| `HARD_BLOCK` | `FAIL_BLOCK`. The order cannot be submitted or approved (`COMPLIANCE_FAIL_BLOCK`). | `WARN`, passive |
+| `SOFT_WARN_OVERRIDE` | `WARN`. The order can be submitted, but needs an approved override before a checker can approve it. | `WARN`, passive |
+| `PASSIVE_TRACK` | Not checked before trading. | `WARN`, passive |
+
+<Note>
+  For the concentration caps (`ISSUER_GAV_CAP`, `ISSUER_SHARES_CAP`, `GROUP_GAV_CAP`, `ASSET_CLASS_CAP`), a purchase that adds to an exposure that is already over the limit is always `FAIL_BLOCK`, even in `SOFT_WARN_OVERRIDE` mode. A trade that only reduces an exposure passes.
+</Note>
+
+## Rule types
+
+All percentages are of [GAV](/en/reference/glossary#gav-tav) unless the rule says otherwise. "Measured" is the value X-Invest records on each check result.
+
+| Rule code | What it limits | Measured | Limit field |
+|---|---|---|---|
+| `ISSUER_GAV_CAP` | Exposure to a single issuer: its shares and bonds at market value, plus term deposits with that bank at principal and accrued interest. Securities with no issuer, such as government bonds, are excluded. | Issuer exposure ÷ GAV × 100 | Maximum % |
+| `ISSUER_SHARES_CAP` | The fund's ownership of one issuer's shares. | Shares held ÷ issuer's circulating shares × 100 | Maximum % |
+| `GROUP_GAV_CAP` | Exposure to a group of related issuers (a related-party group set up in the issuer master). | Group exposure ÷ GAV × 100 | Maximum % |
+| `ASSET_CLASS_CAP` | The share of one or more asset classes (`EQUITY`, `BOND`, `TERM_DEPOSIT`, `CASH`). | Class value ÷ GAV × 100 | Maximum % |
+| `CASH_SUFFICIENCY` | Whether there is enough cash for the proposed purchases. Pre-trade only. | Purchases and fees ÷ [investable cash](/en/reference/glossary#investable-cash) × 100. Breached above 100. | None |
+| `BLOCKED_ISSUER_SECURITY` | Buying a security or issuer on the fund's block list, placing a deposit with a blocked bank, or buying an equity that is not on the whitelist when the fund has one. | Position size as % of GAV | Uses the compliance lists |
+| `CASH_TD90_FLOOR` | A minimum level of liquid assets: cash (trade-date cash minus open buy orders) plus term deposits maturing within 90 days. | Liquid assets ÷ GAV × 100 | Minimum % |
+| `MIN_LISTING_AGE` | Buying a share listed too recently. | Days since listing | Minimum, in days |
+| `DISCLOSURE_THRESHOLD` | Ownership crossing a disclosure threshold (5% by default) in either direction, or crossing a whole 1% step while above it. Checked for the fund and for all X-Invest funds together. Only ever warns. | Shares held ÷ circulating shares × 100 | Minimum field holds the threshold |
+| `ETF_DRIFT` | How far an ETF's holdings drift from its benchmark weights. Post-trade only. | Largest absolute [drift](/en/reference/glossary#drift) across constituents | Maximum % |
+
+## Limits seeded for the sample funds
+
+The realistic dataset sets these rules for the four `XI` funds. Your production limits come from each fund's charter. Change them in the rule list on **Portfolio & Orders**, under **Compliance Checks, Rules & Overrides**.
+
+| Rule | `XIEQF` | `XIBAL` | `XIVN30` | `XIBOND` | Mode |
+|---|---|---|---|---|---|
+| `ISSUER_GAV_CAP` | 20% | 20% | 20% | 20% | `HARD_BLOCK` |
+| `ISSUER_SHARES_CAP` | 10% | 10% | 10% | | `HARD_BLOCK` |
+| `GROUP_GAV_CAP` | 30% | 30% | 30% | 30% | `HARD_BLOCK` |
+| `ASSET_CLASS_CAP` | Equity 95% | Equity 72% | | Bond 85% | `SOFT_WARN_OVERRIDE` |
+| `CASH_SUFFICIENCY` | Yes | Yes | Yes | Yes | `HARD_BLOCK` |
+| `BLOCKED_ISSUER_SECURITY` | Yes | Yes | Yes | Yes | `HARD_BLOCK` |
+| `CASH_TD90_FLOOR` | 2% | 3% | | 5% | `SOFT_WARN_OVERRIDE` |
+| `MIN_LISTING_AGE` | 180 days | 180 days | | | `SOFT_WARN_OVERRIDE` |
+| `DISCLOSURE_THRESHOLD` | 5% | 5% | 5% | | `PASSIVE_TRACK` |
+| `ETF_DRIFT` | | | 5% | | `PASSIVE_TRACK` |
+
+The 5-day test funds use a smaller set: `ISSUER_GAV_CAP` 20% (30% for `XVN30-ETF`), `ISSUER_SHARES_CAP` 10%, `GROUP_GAV_CAP` 30%, `CASH_SUFFICIENCY`, an equity `ASSET_CLASS_CAP` of 85% on the two open-end funds, and `ETF_DRIFT` 5% on `XVN30-ETF`.
+
+## Passive breaches and remediation deadlines
+
+When a post-trade check finds a breach, X-Invest records:
+
+- **First breach date**: the day the breach started. If the same rule and scope were already in breach on the previous locked day, the earlier date is kept.
+- **Remediation due date**: three calendar months after the first breach date. If that month is shorter, the last day of the month is used.
+- **Overdue**: set when the valuation date is after the due date.
+
+Passive breaches do not block anything. They are recorded for monitoring and appear in the compliance log of the audit pack report.
+
+## Overriding a soft warning
+
+<Steps>
+  <Step title="The portfolio manager requests an override">
+    On **Portfolio & Orders**, under **Compliance Checks, Rules & Overrides**, the PM picks the `WARN` result, writes a justification and selects **Request Override**. A reason is mandatory. Only `WARN` results can be overridden.
+  </Step>
+  <Step title="A compliance checker approves or rejects it">
+    The checker reviews the reason and approves or rejects the override. The checker cannot be the person who requested it.
+  </Step>
+  <Step title="The order can now be approved">
+    When the override is approved, the check result becomes `OVERRIDDEN` and the checker can approve the order.
+  </Step>
+</Steps>
+
+## Block lists and whitelists
+
+The `BLOCKED_ISSUER_SECURITY` rule reads the fund's compliance lists:
+
+- `ISSUER_BLOCK`: no purchases of any security from this issuer, and no deposits with it if it is a bank.
+- `SECURITY_BLOCK`: no purchases of this security.
+- `SECURITY_WHITELIST`: once a fund has at least one whitelisted security, it can only buy equities on the whitelist.
+
+Ops adds and removes list entries, and a checker approves each change.

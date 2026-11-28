@@ -1,0 +1,78 @@
+---
+title: "Sample fund lineup and test funds"
+description: "The four XI sample funds (XIEQF, XIBAL, XIVN30, XIBOND) and the XVN test funds that ship with X-Invest: type, benchmark, fees and valuation settings."
+sidebarTitle: "Funds"
+icon: "landmark"
+keywords: ["XIEQF", "XIBAL", "XIVN30", "XIBOND", "XVN-BAL", "XVN30-ETF", "XVN-DEMO-CUTOVER", "fund code", "OEF", "ETF"]
+---
+
+X-Invest ships with two sets of sample funds. The `XI` funds come with a realistic 2026 year-to-date history and are the ones you see on the DMR Summary. The `XVN` funds are a small, fixed 5-day dataset used for testing and for the [5-day scenario](/en/guide/five-day-scenario). Which set is loaded depends on how the environment was seeded: the realistic dataset is the default.
+
+## The XI fund lineup
+
+| Code | Name | Type | Benchmark |
+|---|---|---|---|
+| `XIEQF` | X-Invest Vietnam Equity Growth Fund | [OEF](/en/reference/glossary#oef) | VN-Index Equity Benchmark (`VNINDEX`) |
+| `XIBAL` | X-Invest Vietnam Balanced Fund | OEF | Vietnam 60/40 Balanced Composite (`BAL_60_40`) |
+| `XIVN30` | X-Invest VN30 Index ETF | [ETF](/en/reference/glossary#etf) | VN30 Total Return Index (`VN30`) |
+| `XIBOND` | X-Invest Vietnam Fixed Income Fund | OEF | Vietnam Bond Total Return Index (`VN_BOND_IDX`) |
+
+### Fees
+
+Fee rates are annual, in basis points (1 bp = 0.01%), accrued daily on the previous day's NAV. The management fee is tiered: the first rate applies to NAV up to the threshold, the second to NAV above it. The audit fee is a flat monthly amount.
+
+| Fund | Management | Custody | Supervisory | Fund admin | Audit (per month) |
+|---|---|---|---|---|---|
+| `XIEQF` | 175 bps up to 500 billion VND, 150 bps above | 8 bps | 3 bps | 5 bps | 25,000,000 VND |
+| `XIBAL` | 130 bps up to 300 billion VND, 110 bps above | 8 bps | 3 bps | 5 bps | 20,000,000 VND |
+| `XIVN30` | 65 bps | 6 bps | 2 bps | 4 bps | 18,000,000 VND |
+| `XIBOND` | 85 bps | 6 bps | 2 bps | 4 bps | 15,000,000 VND |
+
+### Cash and valuation settings
+
+| Setting | `XIEQF` | `XIBAL` | `XIVN30` | `XIBOND` |
+|---|---|---|---|---|
+| Minimum cash buffer | 5,000,000,000 VND | 3,000,000,000 VND | 2,000,000,000 VND | 5,000,000,000 VND |
+
+All four funds share these settings:
+
+| Setting | Value | Meaning |
+|---|---|---|
+| NAVPS scale | 2 | NAVPS is rounded to 2 decimal places. |
+| Rounding mode | `HALF_UP` | Halves round away from zero. |
+| Accrual roll policy | `FRIDAY_INCLUSIVE` | Friday carries weekend interest and fees. See [Accrual roll policy](/en/reference/glossary#accrual-roll-policy). |
+| Fund purchases from unsettled sales | Off | Unsettled sale proceeds are not counted in investable cash. |
+| Estimated broker fee | 15 bps | Added to proposed trades when X-Invest estimates their cash effect in compliance checks and the rebalance preview. |
+| Estimated sell tax | 10 bps | Deducted from proposed sells in the same estimates. |
+| Reconciliation tolerance | 10,000 VND or 0.5 bps on NAV totals; 1.00 VND on NAVPS | See [Tolerance](/en/reference/glossary#tolerance). |
+
+For each fund's investment limits, see [Compliance rules](/en/reference/compliance-rules#limits-seeded-for-the-sample-funds).
+
+### State of the realistic dataset
+
+The history runs through **2026-11-27**. Every earlier day is locked. On the last day, the dataset deliberately leaves work in progress so you can try the daily steps:
+
+| Fund | State on 2026-11-27 |
+|---|---|
+| `XIEQF` | Shadow NAV drafted, not locked. Waiting for the final custodian statement. |
+| `XIBAL` | Shadow NAV drafted, not locked. The custodian statement contains a deliberate difference to investigate. |
+| `XIVN30` | Day opened, nothing drafted yet. |
+| `XIBOND` | Locked. |
+
+## Test funds (XVN)
+
+These funds load when the environment is seeded with the fixture dataset. They match the sample files in `backend/samples/` and the 5-day scenario from 2026-10-21 (Day 0) to 2026-10-28.
+
+| Code | Name | Type | Benchmark | Purpose |
+|---|---|---|---|---|
+| `XVN-BAL` | X-Invest Balanced Open-End Fund | OEF | Balanced Model Portfolio (`OEF_MODEL`) | Main open-end fund for the 5-day run: trades, a subscription, a fallback bond price, a stock dividend, a fee invoice and a statement with deliberate breaks. |
+| `XVN30-ETF` | X-Invest VN30 ETF | ETF | VN30 Index (`VN30`) | Index ETF for the 5-day run, including an in-kind creation. |
+| `XVN-DEMO-CUTOVER` | X-Invest Cutover Demo Fund | OEF | Balanced Model Portfolio (`OEF_MODEL`) | Left without onboarding so you can practise onboarding an existing fund from an opening balance file. |
+
+| Fund | Management | Custody | Fund admin | Minimum cash buffer |
+|---|---|---|---|---|
+| `XVN-BAL` | 120 bps up to 200 billion VND, 100 bps above | 8 bps | 5 bps | 1,000,000,000 VND |
+| `XVN30-ETF` | 65 bps | 6 bps | 4 bps | 500,000,000 VND |
+| `XVN-DEMO-CUTOVER` | 100 bps | 8 bps | | 500,000,000 VND |
+
+The test funds use the same NAVPS scale, rounding mode, accrual roll policy and tolerances as the `XI` funds.

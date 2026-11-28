@@ -1,0 +1,78 @@
+---
+title: "Danh sách quỹ mẫu và quỹ kiểm thử"
+description: "Bốn quỹ mẫu XI (XIEQF, XIBAL, XIVN30, XIBOND) và các quỹ kiểm thử XVN đi kèm X-Invest: loại quỹ, chỉ số tham chiếu, phí và thiết lập định giá."
+sidebarTitle: "Danh sách quỹ"
+icon: "landmark"
+keywords: ["XIEQF", "XIBAL", "XIVN30", "XIBOND", "XVN-BAL", "XVN30-ETF", "XVN-DEMO-CUTOVER", "mã quỹ", "quỹ mở", "ETF"]
+---
+
+X-Invest đi kèm hai bộ quỹ mẫu. Các quỹ `XI` có lịch sử thực tế từ đầu năm 2026 và là các quỹ bạn thấy trên DMR Summary. Các quỹ `XVN` là bộ dữ liệu 5 ngày cố định, nhỏ, dùng để kiểm thử và cho [kịch bản 5 ngày](/vi/guide/five-day-scenario). Bộ nào được nạp tùy vào cách môi trường được khởi tạo dữ liệu: mặc định là bộ dữ liệu thực tế.
+
+## Các quỹ XI
+
+| Mã | Tên | Loại | Chỉ số tham chiếu |
+|---|---|---|---|
+| `XIEQF` | X-Invest Vietnam Equity Growth Fund | [Quỹ mở (OEF)](/vi/reference/glossary#oef) | VN-Index Equity Benchmark (`VNINDEX`) |
+| `XIBAL` | X-Invest Vietnam Balanced Fund | OEF | Vietnam 60/40 Balanced Composite (`BAL_60_40`) |
+| `XIVN30` | X-Invest VN30 Index ETF | [ETF](/vi/reference/glossary#etf) | VN30 Total Return Index (`VN30`) |
+| `XIBOND` | X-Invest Vietnam Fixed Income Fund | OEF | Vietnam Bond Total Return Index (`VN_BOND_IDX`) |
+
+### Phí
+
+Tỷ lệ phí tính theo năm, bằng điểm cơ bản (1 bp = 0,01%), trích trước hằng ngày trên NAV ngày trước. Phí quản lý tính theo bậc: tỷ lệ thứ nhất áp dụng cho phần NAV tới ngưỡng, tỷ lệ thứ hai cho phần NAV vượt ngưỡng. Phí kiểm toán là số tiền cố định mỗi tháng.
+
+| Quỹ | Quản lý | Lưu ký | Giám sát | Quản trị quỹ | Kiểm toán (mỗi tháng) |
+|---|---|---|---|---|---|
+| `XIEQF` | 175 bps tới 500 tỷ đồng, 150 bps phần vượt | 8 bps | 3 bps | 5 bps | 25.000.000 VND |
+| `XIBAL` | 130 bps tới 300 tỷ đồng, 110 bps phần vượt | 8 bps | 3 bps | 5 bps | 20.000.000 VND |
+| `XIVN30` | 65 bps | 6 bps | 2 bps | 4 bps | 18.000.000 VND |
+| `XIBOND` | 85 bps | 6 bps | 2 bps | 4 bps | 15.000.000 VND |
+
+### Thiết lập tiền và định giá
+
+| Thiết lập | `XIEQF` | `XIBAL` | `XIVN30` | `XIBOND` |
+|---|---|---|---|---|
+| Mức đệm tiền tối thiểu | 5.000.000.000 VND | 3.000.000.000 VND | 2.000.000.000 VND | 5.000.000.000 VND |
+
+Cả bốn quỹ dùng chung các thiết lập sau:
+
+| Thiết lập | Giá trị | Ý nghĩa |
+|---|---|---|
+| Số chữ số thập phân NAVPS | 2 | NAVPS làm tròn đến 2 chữ số thập phân. |
+| Chế độ làm tròn | `HALF_UP` | Làm tròn nửa lên (ra xa số 0). |
+| Quy tắc trích trước ngày nghỉ | `FRIDAY_INCLUSIVE` | Thứ Sáu gánh lãi và phí của cuối tuần. Xem [Accrual roll policy](/vi/reference/glossary#accrual-roll-policy). |
+| Dùng tiền bán chưa về để mua | Tắt | Tiền bán chưa thanh toán không được tính vào tiền có thể giải ngân. |
+| Phí môi giới ước tính | 15 bps | Cộng vào giao dịch đề xuất khi X-Invest ước tính tác động tiền trong kiểm tra tuân thủ và xem trước tái cân bằng. |
+| Thuế bán ước tính | 10 bps | Trừ khỏi lệnh bán đề xuất trong cùng các ước tính đó. |
+| Dung sai đối chiếu | 10.000 VND hoặc 0,5 bps trên tổng NAV; 1,00 VND trên NAVPS | Xem [Tolerance](/vi/reference/glossary#tolerance). |
+
+Hạn mức đầu tư của từng quỹ xem tại [Quy tắc tuân thủ](/vi/reference/compliance-rules).
+
+### Tình trạng của bộ dữ liệu thực tế
+
+Lịch sử kéo dài tới **2026-11-27**. Mọi ngày trước đó đều đã khóa. Ở ngày cuối, bộ dữ liệu cố ý để lại việc đang làm dở để bạn thử các bước hằng ngày:
+
+| Quỹ | Tình trạng ngày 2026-11-27 |
+|---|---|
+| `XIEQF` | Đã tính nháp Shadow NAV, chưa khóa. Đang chờ sao kê chính thức của ngân hàng. |
+| `XIBAL` | Đã tính nháp Shadow NAV, chưa khóa. Sao kê của ngân hàng có một chênh lệch cố ý để điều tra. |
+| `XIVN30` | Đã mở ngày, chưa tính nháp. |
+| `XIBOND` | Đã khóa. |
+
+## Quỹ kiểm thử (XVN)
+
+Các quỹ này được nạp khi môi trường khởi tạo bằng bộ dữ liệu kiểm thử. Chúng khớp với các file mẫu trong `backend/samples/` và kịch bản 5 ngày từ 2026-10-21 (Day 0) tới 2026-10-28.
+
+| Mã | Tên | Loại | Chỉ số tham chiếu | Mục đích |
+|---|---|---|---|---|
+| `XVN-BAL` | X-Invest Balanced Open-End Fund | OEF | Balanced Model Portfolio (`OEF_MODEL`) | Quỹ mở chính cho kịch bản 5 ngày: giao dịch, một lần phát hành chứng chỉ quỹ, một giá trái phiếu định giá thay thế, một đợt cổ tức bằng cổ phiếu, một hóa đơn phí và một sao kê có sai lệch cố ý. |
+| `XVN30-ETF` | X-Invest VN30 ETF | ETF | VN30 Index (`VN30`) | ETF chỉ số cho kịch bản 5 ngày, có một lần tạo lập bằng rổ chứng khoán. |
+| `XVN-DEMO-CUTOVER` | X-Invest Cutover Demo Fund | OEF | Balanced Model Portfolio (`OEF_MODEL`) | Để trống chưa khởi tạo, để bạn tập khởi tạo một quỹ đang hoạt động từ file số dư đầu kỳ. |
+
+| Quỹ | Quản lý | Lưu ký | Quản trị quỹ | Mức đệm tiền tối thiểu |
+|---|---|---|---|---|
+| `XVN-BAL` | 120 bps tới 200 tỷ đồng, 100 bps phần vượt | 8 bps | 5 bps | 1.000.000.000 VND |
+| `XVN30-ETF` | 65 bps | 6 bps | 4 bps | 500.000.000 VND |
+| `XVN-DEMO-CUTOVER` | 100 bps | 8 bps | | 500.000.000 VND |
+
+Các quỹ kiểm thử dùng cùng số chữ số thập phân NAVPS, chế độ làm tròn, quy tắc trích trước ngày nghỉ và dung sai như các quỹ `XI`.

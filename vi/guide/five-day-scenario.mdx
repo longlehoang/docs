@@ -1,0 +1,162 @@
+---
+title: "Thực hành toàn bộ quy trình với dữ liệu mẫu 5 ngày"
+description: "Đi qua bước khởi tạo quỹ và năm ngày định giá trong X-Invest bằng bộ file mẫu, gồm một lệnh bị chặn, một hóa đơn phí và một sai lệch đối chiếu lưu ký."
+sidebarTitle: "Kịch bản 5 ngày"
+icon: "list-checks"
+keywords: ["UAT", "thực hành", "dữ liệu mẫu", "kịch bản 5 ngày", "XVN-BAL", "XVN30-ETF", "XVN-DEMO-CUTOVER", "kiểm thử", "hướng dẫn từng bước"]
+---
+
+X-Invest đi kèm một bộ dữ liệu mẫu 5 ngày có kết quả cố định, để bạn thực hành toàn bộ quy trình và so sánh kết quả với đáp án đã biết. Bạn khởi tạo một quỹ từ file cut-over, rồi chạy năm ngày định giá (22 đến 28 tháng 10 năm 2026) cho một quỹ mở và một quỹ ETF, lần lượt gặp một lệnh bị chặn, khoản trích trước cuối tuần, cổ tức bằng cổ phiếu, lệnh tạo đơn vị ETF, hóa đơn phí tháng và một sai lệch đối chiếu lưu ký. Các file mẫu nằm trong thư mục `backend/samples/` của repository X-Invest.
+
+## Trước khi bắt đầu
+
+<Info>
+Kịch bản này dùng các quỹ thực hành `XVN-BAL` (quỹ mở), `XVN30-ETF` (quỹ ETF) và `XVN-DEMO-CUTOVER` (một quỹ đang chờ khởi tạo). Các quỹ này chỉ có trong cơ sở dữ liệu nạp bộ dữ liệu fixture, dừng ở Ngày 0 (21 tháng 10 năm 2026). Hãy nhờ đội kỹ thuật cung cấp môi trường như vậy. Xem [Cài đặt cục bộ](/vi/engineering/local-setup).
+</Info>
+
+- Bạn cần ba tài khoản: một `FUND_OPERATIONS` (Ops), một `PORTFOLIO_MANAGER` (PM) và một `COMPLIANCE_CHECKER` (checker). Đăng xuất rồi đăng nhập lại để chuyển vai trò. Xem [Đăng nhập](/vi/get-started/sign-in).
+- Nhờ đội kỹ thuật gửi bản sao các file mẫu.
+- Sau mỗi bước, kiểm tra ô **Fund** và **Valuation Date** trên thanh tiêu đề.
+
+| Thư mục | Ngày định giá | Điểm đặc biệt |
+| --- | --- | --- |
+| `day0_onboarding/` | 2026-10-21 | File số dư đầu kỳ của ba quỹ thực hành. |
+| `day1_thu/` | 2026-10-22 | Một lệnh mua cổ phiếu, một lệnh mua chứng chỉ quỹ 5 tỷ VND vào `XVN-BAL`. |
+| `day2_fri/` | 2026-10-23 | Một trái phiếu không có giá thị trường, và khoản trích trước ngày thứ Sáu tính cho 3 ngày. |
+| `day3_mon/` | 2026-10-26 | Cổ tức bằng cổ phiếu 20% vào ngày không hưởng quyền, lệnh mua thứ hai, tỷ trọng chỉ số tham chiếu mới. |
+| `day4_tue/` | 2026-10-27 | Lệnh tạo 100.000 đơn vị ETF bằng rổ chứng khoán vào `XVN30-ETF`. |
+| `day5_wed/` | 2026-10-28 | Hóa đơn phí tháng 10 và một sao kê lưu ký có sai lệch cố ý. |
+
+## Ngày 0: khởi tạo quỹ từ file cut-over
+
+<Steps>
+  <Step title="Ops tải số dư đầu kỳ">
+    Chọn `XVN-DEMO-CUTOVER` ở ô **Fund**. Trên **Fund Setup & Securities**, mở tab **Onboarding & Cut-Over** và tải lên `day0_onboarding/fund_onboarding_opening_balances_demo_cutover.csv` bằng **Import Cut-Over**. Trạng thái khởi tạo chuyển sang `PENDING`.
+  </Step>
+  <Step title="Checker duyệt">
+    Đăng nhập bằng checker, mở cùng tab và chọn **Approve Onboarding**. Trạng thái chuyển sang `APPROVED`.
+  </Step>
+  <Step title="Kiểm tra số liệu">
+    NAV đầu kỳ là **100.000.000.000** VND và NAVPS đầu kỳ là **10.000,00**, khớp với dòng tổng hợp trong file (10.000.000 đơn vị quỹ, GAV 102.854.200.000 VND).
+  </Step>
+</Steps>
+
+`XVN-BAL` và `XVN30-ETF` đã được khởi tạo sẵn với Ngày 0 đã khóa trong bộ dữ liệu fixture.
+
+## Các bước lặp lại mỗi ngày
+
+Lặp lại các bước này trong cả năm ngày cho cả `XVN-BAL` và `XVN30-ETF`. Đặt **Valuation Date** về đúng ngày trước. Các mục theo từng ngày bên dưới bổ sung các bước riêng.
+
+<Steps>
+  <Step title="Mở ngày (Ops)">
+    Trên **Daily Valuation**, chọn **Open Valuation Day** cho từng quỹ. Trạng thái chuyển từ `NOT_OPENED` sang `OPEN`.
+  </Step>
+  <Step title="Nạp giá (Ops)">
+    Trên **Market Data & Imports**, tải `eod_equity_prices.csv` của ngày bằng **Upload Prices** và `eod_bond_valuations.csv` bằng **Upload Bonds**. Mỗi lần tải tạo một lô đang chờ. Chọn **Inspect** để xem lại, rồi **Commit**.
+  </Step>
+  <Step title="Làm các bước riêng của ngày">
+    Xem mục của ngày đó.
+  </Step>
+  <Step title="Tính nháp định giá (Ops)">
+    Trên **Daily Valuation**, tích các ô xác nhận theo bảng bên dưới, rồi chọn **Draft Valuation**. So **NAV (VND)** và **NAVPS (VND)** với kết quả mong đợi.
+  </Step>
+  <Step title="Nhập sao kê lưu ký (Ops)">
+    Trên **Custodian Reconciliation**, để cấu hình ở **Fund Default Profile**, chọn **Final Statement**, và nhập sao kê `.xlsx` của ngày cho từng quỹ bằng **Import Statement**. Trạng thái phải là `PENDING_APPROVAL` (trừ file đầu tiên của Ngày 5).
+  </Step>
+  <Step title="Khóa ngày (checker)">
+    Đăng nhập bằng checker và chọn **Checker: Approve & Lock Day** cho từng quỹ.
+  </Step>
+</Steps>
+
+### Ô xác nhận cần tích
+
+| Ngày | `XVN-BAL` **Confirm Zero Trades** | `XVN-BAL` **Confirm Zero Flows** | `XVN30-ETF` **Confirm Zero Trades** | `XVN30-ETF` **Confirm Zero Flows** |
+| --- | --- | --- | --- | --- |
+| Ngày 1 (2026-10-22) | Không | Không | Có | Có |
+| Ngày 2 (2026-10-23) | Có | Có | Có | Có |
+| Ngày 3 (2026-10-26) | Không | Có | Có | Có |
+| Ngày 4 (2026-10-27) | Có | Có | Có | Không |
+| Ngày 5 (2026-10-28) | Có | Có | Có | Có |
+
+### File sao kê lưu ký
+
+| Ngày | `XVN-BAL` | `XVN30-ETF` |
+| --- | --- | --- |
+| Ngày 1 | `day1_thu/custodian_eod_statement_oef.xlsx` | `day1_thu/custodian_eod_statement_etf.xlsx` |
+| Ngày 2 | `day2_fri/custodian_eod_statement_oef_fri_3day.xlsx` | `day2_fri/custodian_eod_statement_etf_fri_3day.xlsx` |
+| Ngày 3 | `day3_mon/custodian_eod_statement_oef_mon.xlsx` | `day3_mon/custodian_eod_statement_etf_mon.xlsx` |
+| Ngày 4 | `day4_tue/custodian_eod_statement_oef_tue.xlsx` | `day4_tue/custodian_eod_statement_etf_tue.xlsx` |
+| Ngày 5 | `day5_wed/custodian_eod_statement_oef_with_breaks.xlsx`, sau đó `day5_wed/custodian_eod_statement_oef_corrected.xlsx` | `day5_wed/custodian_eod_statement_etf_wed.xlsx` |
+
+## Ngày 1 (2026-10-22): một lệnh bị chặn và một lệnh hợp lệ
+
+Sau khi nạp giá, với quỹ `XVN-BAL` đang được chọn:
+
+1. **PM, xem lệnh bị chặn.** Trên **Portfolio & Orders**, chạy **Run Compliance Check** cho lệnh mua 250.000 cổ phiếu giá 130.000 VND của cổ phiếu có trong `day1_thu/broker_executed_trades.csv`. Kết quả là `FAIL_BLOCK`, vì lệnh sẽ đẩy một tổ chức phát hành vượt giới hạn một tổ chức phát hành của Thông tư 98. Gửi lệnh đó bằng **Submit Order** sẽ thất bại. Xem [Quy tắc tuân thủ](/vi/reference/compliance-rules).
+2. **PM, gửi lệnh hợp lệ.** Gửi lệnh `LIMIT` mua 50.000 cổ phiếu cùng mã, giá 130.000 VND. Ở ô mã tham chiếu lệnh, nhập giá trị `client_order_ref` trong `broker_executed_trades.csv`, để giao dịch khớp từ công ty chứng khoán ghép được vào lệnh.
+3. **Checker, duyệt lệnh** trong sổ lệnh.
+4. **Ops, nhập giao dịch khớp và lệnh mua chứng chỉ quỹ.** Trên **Market Data & Imports**, nhập `day1_thu/broker_executed_trades.csv` bằng **Import Trades**, rồi `day1_thu/aggregate_fund_flows_oef.csv` bằng **Import Flows**. Dòng tiền này là lệnh mua chứng chỉ quỹ (`OEF_SUB`) 5.000.000.000 VND, tương ứng 500.000 đơn vị quỹ.
+
+Sau đó tính nháp, nhập sao kê và khóa ngày như các bước lặp lại.
+
+## Ngày 2 (2026-10-23): giá trái phiếu dự phòng và trích trước cuối tuần
+
+Không có bước riêng. Có hai điểm cần để ý:
+
+- `day2_fri/eod_bond_valuations.csv` gán cho một trái phiếu phương pháp định giá `PAR_ACCRUED_FALLBACK`: không có giá thị trường, nên trái phiếu được định giá bằng mệnh giá cộng lãi dự thu.
+- Ngày 23 tháng 10 là thứ Sáu. Lãi và phí được trích trước cho ba ngày (thứ Sáu, thứ Bảy và Chủ nhật) vào ngày này. Trên **Daily Valuation**, phần trích trước hiển thị số ngày tính lãi.
+
+## Ngày 3 (2026-10-26): cổ tức bằng cổ phiếu và tỷ trọng chỉ số mới
+
+Sau khi mở ngày cho cả hai quỹ và trước khi nạp giá:
+
+1. **Ops, cập nhật chỉ số tham chiếu.** Trên **Fund Setup & Securities**, mở **Benchmarks & Profiles**, chọn chỉ số VN30, tải `day3_mon/benchmark_weights_vn30.csv` bằng **PUT Weights** và `day3_mon/benchmark_index_values.csv` bằng **Upload Index**.
+2. **Ops, nạp sự kiện quyền.** Trên **Market Data & Imports**, tải `day3_mon/corporate_actions.csv` bằng **Upload CAs**, rồi xác nhận (commit) lô đó. Đây là cổ tức bằng cổ phiếu 20% (100 cổ phiếu nhận thêm 20 cổ phiếu mới) có ngày không hưởng quyền là ngày này.
+
+Sau đó nạp giá như thường lệ. Với `XVN-BAL` đang được chọn, PM gửi lệnh `LIMIT` mua 20.000 cổ phiếu giá 130.000 VND với `client_order_ref` lấy từ `day3_mon/broker_executed_trades.csv`, checker duyệt, và Ops nhập file đó bằng **Import Trades**.
+
+## Ngày 4 (2026-10-27): tạo đơn vị ETF bằng rổ chứng khoán
+
+Chọn `XVN30-ETF`. Trên **Market Data & Imports**, nhập `day4_tue/aggregate_fund_flows_etf_inkind.csv` bằng **Import Flows**. Đây là lệnh tạo đơn vị ETF (`ETF_CREATE`) 100.000 đơn vị, thanh toán bằng một rổ hai cổ phiếu cộng phần tiền mặt 75.493.000 VND. Để trống ô **Confirm Zero Flows** cho `XVN30-ETF` vào ngày này.
+
+## Ngày 5 (2026-10-28): hóa đơn phí và sai lệch lưu ký
+
+<Steps>
+  <Step title="Quyết toán phí tháng 10 khi ngày còn OPEN (Ops, rồi checker)">
+    Với `XVN-BAL` đang được chọn và ngày vẫn `OPEN` (trước khi tính nháp), vào **Governance & Reports** và tải `day5_wed/monthly_custodian_fee_invoice.csv` bằng **Upload Fee Invoice**. File gồm ba loại phí của hóa đơn `INV-2026-10-BAL`: `MANAGEMENT` 48.355.168 VND, `CUSTODY` 3.342.386 VND và `FUND_ADMIN` 2.088.991 VND (tổng 53.786.545 VND). Chọn **Submit All Staged Settlements**. Chênh lệch so với phí X-Invest đã trích trước bằng 0. Sau đó checker duyệt từng loại phí trong ba loại.
+  </Step>
+  <Step title="Tính nháp như thường lệ (Ops)">
+    Các khoản quyết toán phí phải được duyệt trước, nếu không việc tính nháp thất bại với `PENDING_APPROVALS_EXIST`.
+  </Step>
+  <Step title="Nhập sao kê có sai lệch (Ops)">
+    Với `XVN-BAL`, nhập `day5_wed/custodian_eod_statement_oef_with_breaks.xlsx`. Trạng thái là `OPEN_BREAKS`. File có hai chênh lệch cố ý: 500.000 VND ở lãi dự thu của một trái phiếu (vượt dung sai) và 1,00 VND ở NAVPS (trong dung sai). Trên báo cáo DMR, quỹ này giờ hiện `OPEN_RECON_BREAKS`.
+  </Step>
+  <Step title="Xuất và nhập lại (Ops)">
+    Chọn **Export Breaks CSV** để tạo file bạn sẽ gửi cho ngân hàng. Sau đó nhập `day5_wed/custodian_eod_statement_oef_corrected.xlsx`. Phiên đầu tiên chuyển sang `SUPERSEDED`, sai lệch trái phiếu biến mất, chênh lệch NAVPS 1,00 VND vẫn trong dung sai, và trạng thái chuyển sang `PENDING_APPROVAL`.
+  </Step>
+  <Step title="Khóa ngày (checker)">
+    Khóa ngày cho cả hai quỹ như thường lệ.
+  </Step>
+</Steps>
+
+## Kết quả mong đợi
+
+Đây là các giá trị Shadow NAV nháp được kiểm tra bởi bộ kiểm thử tự động của X-Invest. NAV tính bằng VND.
+
+| Ngày | NAV `XVN-BAL` | NAVPS `XVN-BAL` | NAV `XVN30-ETF` | NAVPS `XVN30-ETF` |
+| --- | --- | --- | --- | --- |
+| 2026-10-22 | 254.991.698.142 | 9.999,67 | 499.989.726.027 | 24.999,49 |
+| 2026-10-23 | 254.995.578.952 | 9.999,83 | 499.958.904.742 | 24.997,95 |
+| 2026-10-26 | 254.992.972.436 | 9.999,72 | 499.948.631.614 | 24.997,43 |
+| 2026-10-27 | 254.994.266.000 | 9.999,78 | 502.438.101.697 | 24.996,92 |
+| 2026-10-28 | 254.995.559.524 | 9.999,83 | 502.427.777.626 | 24.996,41 |
+
+<Note>
+Màn hình X-Invest hiển thị số theo kiểu tiếng Anh, ví dụ `254,991,698,142` và `9,999.67`.
+</Note>
+
+Nếu số của bạn khác, hãy kiểm tra mọi lô giá đã được xác nhận, mọi lần nhập đều đúng quỹ và đúng ngày, và bạn đã tích các ô xác nhận theo bảng ở trên.
+
+## Sau năm ngày
+
+Trên **Governance & Reports**, tải hồ sơ kiểm toán (audit pack) của `XVN-BAL` từ 2026-10-21 đến 2026-10-28. Hồ sơ có ba sheet: `1_Circular98_Compliance_Log`, `2_Shadow_NAV_Recon_Register` và `3_Holdings_Cost_RealizedPnL`. Xem [Quản trị và báo cáo](/vi/guide/governance-and-reports).

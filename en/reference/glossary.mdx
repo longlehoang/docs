@@ -1,0 +1,298 @@
+---
+title: "Glossary of fund, valuation and control terms"
+description: "Plain-language definitions of NAV, GAV, NAVPS, Shadow NAV, IBOR, settlement, accruals, Active Share and other terms used in X-Invest, with formulas."
+sidebarTitle: "Glossary"
+icon: "book-a"
+keywords: ["glossary", "NAV", "GAV", "NAVPS", "Shadow NAV", "IBOR", "Active Share", "turnover", "accrual", "reconciliation"]
+---
+
+X-Invest uses the vocabulary of Vietnamese fund administration. This glossary explains each term you meet on screens, alerts and reports, in plain words, and states how X-Invest uses it. Where X-Invest calculates a value itself, the formula shown is the one the system applies. All amounts are in Vietnamese dong (VND).
+
+**Jump to:** [A](#a) · [B](#b) · [C](#c) · [D](#d) · [E](#e) · [F](#f) · [G](#g) · [I](#i) · [L](#l) · [M](#m) · [N](#n) · [O](#o) · [P](#p) · [R](#r) · [S](#s) · [T](#t) · [V](#v)
+
+## A
+
+### ABOR
+
+Accounting Book of Record: the official accounting ledger of a fund. Under Vietnamese rules, the custodian bank keeps it and certifies the official NAV. X-Invest does not keep the ABOR. It keeps its own investment records (see [IBOR](#ibor)) and checks them against the custodian bank's figures every day.
+
+### Accrual
+
+An amount the fund has earned or owes for a day but has not yet received or paid in cash. X-Invest accrues two kinds every valuation day:
+
+- **Interest** on term deposits and bonds, which increases the fund's assets.
+- **Fees** (management, custody, supervisory, fund administration, audit and other), which increase the fund's liabilities until the fee is paid.
+
+Term deposit interest for the day is `principal × annual rate % ÷ 100 × N ÷ 365`, rounded to whole VND. A fee based on a rate is `fee base × annual rate in basis points ÷ 10,000 × N ÷ 365`, applied tier by tier. `N` is the number of calendar days the accrual covers (see [Accrual roll policy](#accrual-roll-policy)). The fee base is either the previous day's NAV (`PREVIOUS_NAV`) or the current GAV (`CURRENT_GAV`), as set on the fund's fee schedule. A flat monthly fee is spread across the days of the month.
+
+### Accrual roll policy
+
+The rule that decides which business day carries the interest and fees for weekends and holidays. Every fund has one:
+
+- `FRIDAY_INCLUSIVE`: the last business day before a break carries the days up to the next business day. A Friday accrues 3 days (Friday, Saturday, Sunday).
+- `MONDAY_INCLUSIVE`: the first business day after a break carries the days since the previous business day. A Monday accrues 3 days.
+
+Pick the policy your custodian bank uses, or the daily accruals will not match its statement.
+
+### Active Share
+
+How different a fund's equity holdings are from its benchmark, from 0% (identical) to 100% (no overlap). The DMR Summary shows it in the **Active Share %** column.
+
+`Active Share = ½ × (Σ |fund weight − benchmark weight| over all equities + |fund cash weight − benchmark cash weight|)`
+
+Fund weights are each equity's market value divided by NAV. The cash weight is 100% minus the sum of equity weights, for both the fund and the benchmark. X-Invest only shows it when the fund has a benchmark with constituent weights on that date.
+
+### Actual/365
+
+A day-count convention: interest for a period is the annual rate multiplied by the actual number of days, divided by 365. X-Invest uses it for all term deposits and for bonds set to `ACTUAL_365`. See [Day count](#day-count).
+
+### AUM
+
+Assets under management. On the DMR Summary, the **AUM (VND)** column shows the fund's [GAV](#gav-tav) from the latest Shadow NAV snapshot on or before the report date.
+
+## B
+
+### Benchmark
+
+An index or model portfolio a fund is measured against, such as VN30. X-Invest stores each benchmark's constituent target weights by effective date and its total return index values. Benchmarks drive [Active Share](#active-share), ETF [drift](#drift) checks and rebalancing.
+
+### Board lot
+
+The minimum trading unit on the exchange. Seeded equities trade in lots of 100 shares. X-Invest rejects an order whose quantity is not a multiple of the security's lot size (`INVALID_LOT_SIZE`), and the rebalance preview rounds target quantities down to whole lots.
+
+### Break
+
+A line where X-Invest's figure and the custodian bank's statement differ. Each break has a category (`PRICE_BREAK`, `QUANTITY_BREAK`, `ACCRUAL_FEE_BREAK`, `CASH_BREAK` or `NAVPS_BREAK`), both values, the difference and whether the difference is within [tolerance](#tolerance). A break outside tolerance stays unresolved until someone writes a resolution note on it or a corrected statement replaces the run. See [Statuses](/en/reference/statuses#reconciliation-breaks).
+
+## C
+
+### Clean price and dirty price
+
+For a bond, the **clean price** excludes interest accrued since the last coupon. The **dirty price** is the clean price plus that accrued interest. X-Invest values a bond holding as `clean market value + accrued interest`, both rounded to whole VND.
+
+### Corporate action
+
+An event decided by a company that changes what shareholders hold or receive. X-Invest supports four types:
+
+- `CASH_DIVIDEND`: cash per share, booked as a receivable on the [ex-date](#ex-date).
+- `STOCK_DIVIDEND` and `BONUS_ISSUE`: new shares at a ratio, booked as [pending CA quantity](#pending-ca-quantity-and-tradable-quantity) on the ex-date. New shares are `floor(held quantity × ratio_new ÷ ratio_base)`; any fraction is paid as cash in lieu.
+- `RIGHTS_ISSUE`: the right to buy new shares at a subscription price. The fund elects to exercise or lapse before the election deadline.
+
+### Coupon
+
+The periodic interest a bond pays. Each bond has a coupon rate, a frequency (0, 1, 2, 4 or 12 times a year) and a [day-count convention](#day-count).
+
+### Creation and redemption units
+
+For an [ETF](#etf), units are created or redeemed in exchange for a basket of component shares plus a cash component, rather than for cash alone. X-Invest books these as `ETF_CREATE` and `ETF_REDEEM` flows.
+
+### Custodian bank
+
+Also called the supervisory bank. The bank that holds the fund's assets, keeps the official accounting records (the [ABOR](#abor)) and certifies the [official NAV](#official-nav). It sends X-Invest an end-of-day statement that X-Invest [reconciles](#reconciliation) against.
+
+## D
+
+### Day count
+
+The rule for counting days when calculating interest. X-Invest supports `ACTUAL_365` and `ACTUAL_ACTUAL_ICMA` for bonds. Term deposits always use Actual/365.
+
+### DMR
+
+Daily Management Report. The **DMR Summary** screen shows, for every onboarded fund: AUM, NAV, NAVPS, 1-day, month-to-date and year-to-date returns, MTD turnover, Active Share, top 5 holdings and back-office alerts. See [Alert codes](/en/reference/alert-codes).
+
+### Drift
+
+How far a holding's actual weight is from its target weight in the benchmark, in percentage points. In the rebalance preview, drift is `holding value ÷ NAV × 100 − target weight %`. The post-trade `ETF_DRIFT` rule uses `holding value ÷ GAV × 100 − target weight %` and reports the largest absolute drift across constituents.
+
+## E
+
+### ETF
+
+Exchange-traded fund. A fund listed on the exchange whose units are created and redeemed in baskets (see [Creation and redemption units](#creation-and-redemption-units)). In X-Invest the fund type is `ETF`.
+
+### Ex-date
+
+The first day a share trades without the right to an announced corporate action. X-Invest processes a corporate action for each fund on the valuation day that equals its ex-date, when the day is opened.
+
+## F
+
+### Fees
+
+The fund's operating costs, accrued daily as liabilities. Fee types in X-Invest: `MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT` and `OTHER`. A fee schedule is either a tiered annual rate in basis points or a flat monthly amount. At month end, the custodian's invoice is compared with what X-Invest accrued and the difference is shown as a variance.
+
+### Four-eyes rule
+
+Also called maker-checker. One person (the maker) prepares a change and a different person (the checker) approves it. X-Invest enforces this in the application and in the database: an approval by the person who created the record is refused with `FOUR_EYES_VIOLATION`. See [Roles and approvals](/en/get-started/roles-and-approvals).
+
+## G
+
+### GAV (TAV)
+
+Gross Asset Value, also called Total Asset Value: everything the fund owns before deducting what it owes.
+
+`GAV = market value of holdings (equities, plus bonds at clean value + accrued interest) + term deposits (principal + accrued interest) + settled cash + unsettled sell receivables + dividend and coupon receivables + subscription receivables`
+
+GAV is also the denominator for most Circular 98 concentration limits. See [Compliance rules](/en/reference/compliance-rules).
+
+## I
+
+### IBOR
+
+Investment Book of Record: the fund manager's own record of positions, cost and cash. X-Invest is an IBOR. Every trade, settlement, flow, corporate action, accrual and adjustment is added as a new entry; nothing is edited in place. A mistake is corrected by a reversal entry, so you can rebuild any past day.
+
+### Investable cash
+
+The cash a portfolio manager can still commit to new purchases today.
+
+`Investable cash = trade-date cash − accrued fee payables − minimum cash buffer − value of open buy orders − unsettled sell receivables settling after today`
+
+The last term is not deducted when the fund allows funding purchases from unsettled sales. The minimum cash buffer is set per fund.
+
+## L
+
+### Lock
+
+The final step of a valuation day. When a compliance checker approves and locks a day, the Shadow NAV snapshot becomes `LOCKED`, the reconciliation becomes `RECONCILED` and the day becomes `LOCKED`. After that, no entry can be added on or before that date. A later fix is booked on the current open day as a prior-period adjustment.
+
+## M
+
+### Maker-checker
+
+See [Four-eyes rule](#four-eyes-rule).
+
+### Moving weighted-average cost
+
+The cost method required by Circular 198/2012/TT-BTC. The average cost per share is recalculated after every purchase.
+
+- **Buy:** the purchase cost is `quantity × price` (rounded to whole VND) `+ broker fee`. It is added to total cost, and the average is `total cost ÷ total quantity`.
+- **Sell:** the cost of the shares sold is `quantity sold × average cost` (or the whole remaining cost when the position is sold out). The average cost of the shares kept does not change.
+
+### MTD turnover
+
+How much of the portfolio was traded so far this month, net of trading caused by investor money coming in or going out. The DMR Summary shows it as **Turnover MTD %**.
+
+`Turnover MTD % = min(max(0, buys − inflows), max(0, sells − outflows)) ÷ average daily NAV × 100`
+
+Buys, sells, inflows and outflows are month-to-date totals that exclude reversed entries. The average NAV uses one snapshot per day from the first of the month to the report date.
+
+## N
+
+### NAV
+
+Net Asset Value: what the fund is worth after its debts.
+
+`NAV = GAV − total liabilities`, where total liabilities are unsettled buy payables, redemption payables and accrued fees.
+
+### NAVPS
+
+NAV per unit: the price of one fund unit.
+
+`NAVPS = NAV ÷ outstanding units`, rounded to the fund's NAVPS scale (2 or 4 decimal places) using its rounding mode (`HALF_UP` or `HALF_EVEN`).
+
+## O
+
+### OEF
+
+Open-end fund. A fund that issues new units when investors subscribe and buys them back when investors redeem, at the NAVPS of the dealing day. In X-Invest the fund type is `OEF`.
+
+### Official NAV
+
+The NAV certified by the custodian bank, which is the legally binding figure. X-Invest's [Shadow NAV](#shadow-nav) is an independent check of it.
+
+## P
+
+### Par plus accrued fallback
+
+The valuation used for a bond with no market quote for the day: par value plus accrued interest. In a bond valuation file, set `valuation_method` to `PAR_ACCRUED_FALLBACK`. The holding's price source then shows `PAR_ACCRUED_FALLBACK` instead of `MARKET_QUOTE`.
+
+### Pending CA quantity and tradable quantity
+
+X-Invest splits each holding into buckets:
+
+- **Tradable**: settled shares the fund can sell today.
+- **Unsettled buy**: shares bought but not yet settled.
+- **Pending CA**: new shares from a stock dividend or bonus issue, counted in the fund's value from the ex-date but not yet listed, so they cannot be sold.
+
+A sell order larger than the tradable quantity is refused with `INSUFFICIENT_TRADABLE_SHARES`.
+
+### Price band
+
+The daily limit on how far a share price can move from the previous close. Seeded equities carry a 7% limit. X-Invest rejects a limit order priced outside the band (`PRICE_BAND_VIOLATION`) and flags imported prices that moved more than the band (`WARNING_EXCHANGE_BAND_OUTLIER`).
+
+### Price source
+
+Where a holding's price came from, shown on the DMR top holdings and in valuations: `MARKET_QUOTE` (imported price), `FUND_OVERRIDE` (an approved price override for that fund), `PAR_ACCRUED_FALLBACK` (bond with no quote) or `COST_PROVISIONAL` (no price found, valued at average cost until a price arrives).
+
+## R
+
+### Realized and unrealized P&L
+
+**Realized P&L** is the profit or loss locked in by a sale: `net proceeds − cost of shares sold`, where net proceeds are `quantity × price − broker fee − tax`. **Unrealized P&L** is the gain or loss on shares still held: `market value − total cost`. The audit pack report lists both per holding.
+
+### Reconciliation
+
+The daily comparison of X-Invest's Shadow NAV with the custodian bank's end-of-day statement, line by line: holdings, prices, accrued interest, cash, fees and the NAV summary. See [Custodian reconciliation](/en/guide/custodian-reconciliation).
+
+### Returns
+
+The **1D %**, **MTD %** and **YTD %** columns on the DMR Summary are NAVPS returns:
+
+`Return % = (NAVPS on the snapshot date ÷ NAVPS at the start point − 1) × 100`
+
+The start point is the last locked NAVPS before the period starts: before the snapshot date for 1D, before the first of the month for MTD and before 1 January for YTD. For MTD and YTD, when there is no locked day before the period, X-Invest uses the earliest locked day inside it. The return is blank when no start point exists.
+
+### Rights issue
+
+See [Corporate action](#corporate-action).
+
+## S
+
+### Settlement
+
+The moment cash and securities actually change hands. Vietnamese listed equities settle two business days after the trade (T+2). Until then, a sale is an unsettled receivable and a purchase is an unsettled payable. X-Invest settles due items automatically when the next valuation day is opened.
+
+### Settled cash, trade-date cash and projected cash
+
+- **Settled cash**: cash actually in the fund's account. It should match the custodian bank.
+- **Trade-date cash**: `settled cash + unsettled sell receivables + dividend and coupon receivables + subscription receivables − unsettled buy payables − redemption payables`. It treats every trade as if it had already settled.
+- **Projected T+1 / T+2**: settled cash plus only the items that settle by that date.
+
+### Shadow NAV
+
+X-Invest's own calculation of the fund's NAV for a valuation day, made independently of the custodian bank to check the [official NAV](#official-nav). A Fund Operations user drafts it; it is compared with the custodian's statement and locked by a compliance checker.
+
+### Subscription and redemption
+
+Investors buying new units (subscription, `OEF_SUB`) or selling units back to an open-end fund (redemption, `OEF_RED`). X-Invest books them in aggregate per dealing day. The units are priced at the locked NAVPS of the dealing day (forward pricing), so `applied_navps` in the import file must match that locked NAVPS.
+
+## T
+
+### T, T+1, T+2
+
+`T` is the current valuation day (trade date). `T+1` and `T+2` are the first and second business days after it, using the Vietnam trading calendar.
+
+### Term deposit
+
+A fixed-term bank deposit held by the fund. X-Invest values it at principal plus accrued interest and supports placement, rollover, maturity and early termination with a penalty rate.
+
+### Tolerance
+
+The largest difference between X-Invest and the custodian bank that is accepted without investigation. Each fund has three settings (defaults in brackets): NAV tolerance in VND (10,000), NAV tolerance in basis points (0.5) and NAVPS tolerance in VND (1.00). The VND and basis-point tolerances apply to the GAV, liabilities and NAV totals; the VND tolerance also applies to holding market values and bond accrued interest. Quantities, unit prices, cash balances and fee accruals must match exactly.
+
+### Tracking
+
+How closely an index fund follows its benchmark. X-Invest measures it through [drift](#drift): the rebalance preview shows drift per constituent, and the `ETF_DRIFT` rule flags drift above the fund's limit after each draft.
+
+### Transfer agent
+
+The organization that keeps the register of who owns the fund's units. X-Invest does not keep the investor register; it receives aggregate subscription and redemption totals per dealing day.
+
+## V
+
+### Valuation date
+
+The business day a valuation is for. Each fund works through valuation days in order, one at a time: a day must be `LOCKED` before the next one can be opened. See [Statuses](/en/reference/statuses#valuation-day).
+
+### VSDC
+
+Vietnam Securities Depository and Clearing Corporation, which keeps securities ownership records. X-Invest does not connect to VSDC; it receives the resulting fund flow totals as import files.

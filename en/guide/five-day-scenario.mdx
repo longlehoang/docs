@@ -1,0 +1,158 @@
+---
+title: "Practice the full workflow with the five-day sample data"
+description: "Walk through onboarding and five valuation days in X-Invest with the bundled sample files, including a compliance block, a fee invoice and a custodian break."
+sidebarTitle: "Five-day scenario"
+icon: "list-checks"
+keywords: ["UAT", "practice", "sample data", "five-day scenario", "XVN-BAL", "XVN30-ETF", "XVN-DEMO-CUTOVER", "test", "walkthrough"]
+---
+
+X-Invest ships with a deterministic five-day sample dataset so you can practise the whole workflow and compare your results with known answers. You onboard one fund from a cut-over file, then run five valuation days (22 to 28 October 2026) for an open-end fund and an ETF, meeting a blocked order, a weekend accrual, a stock dividend, an ETF creation, a monthly fee invoice and a custodian break along the way. The sample files live in the `backend/samples/` folder of the X-Invest repository.
+
+## Before you start
+
+<Info>
+This scenario uses the practice funds `XVN-BAL` (open-end fund), `XVN30-ETF` (ETF) and `XVN-DEMO-CUTOVER` (a fund waiting to be onboarded). They exist only in a database loaded with the fixture dataset, which stops at Day 0 (21 October 2026). Ask the engineering team for such an environment. See [Local setup](/en/engineering/local-setup).
+</Info>
+
+- You need three accounts: one `FUND_OPERATIONS` (Ops), one `PORTFOLIO_MANAGER` (PM) and one `COMPLIANCE_CHECKER` (checker). Sign out and in again to switch. See [Sign in](/en/get-started/sign-in).
+- Get a copy of the sample files from the engineering team.
+- After each step, check the **Fund** and **Valuation Date** selectors in the top bar.
+
+| Folder | Valuation date | What is special |
+| --- | --- | --- |
+| `day0_onboarding/` | 2026-10-21 | Opening balance files for the three practice funds. |
+| `day1_thu/` | 2026-10-22 | An equity purchase, a 5 billion VND subscription into `XVN-BAL`. |
+| `day2_fri/` | 2026-10-23 | A bond without a market quote, and a Friday accrual covering 3 days. |
+| `day3_mon/` | 2026-10-26 | A 20% stock dividend on its ex-date, a second purchase, new benchmark weights. |
+| `day4_tue/` | 2026-10-27 | An in-kind ETF creation of 100,000 units into `XVN30-ETF`. |
+| `day5_wed/` | 2026-10-28 | The October fee invoice and a custodian statement with an intentional break. |
+
+## Day 0: onboard a fund from a cut-over file
+
+<Steps>
+  <Step title="Ops uploads the opening balances">
+    Select `XVN-DEMO-CUTOVER` in **Fund**. On **Fund Setup & Securities**, open the **Onboarding & Cut-Over** tab and upload `day0_onboarding/fund_onboarding_opening_balances_demo_cutover.csv` with **Import Cut-Over**. The onboarding status becomes `PENDING`.
+  </Step>
+  <Step title="The checker approves">
+    Sign in as the checker, open the same tab and select **Approve Onboarding**. The status becomes `APPROVED`.
+  </Step>
+  <Step title="Check the figures">
+    The opening NAV is **100,000,000,000** VND and the opening NAVPS is **10,000.00**, matching the file's summary line (10,000,000 units, GAV 102,854,200,000 VND).
+  </Step>
+</Steps>
+
+`XVN-BAL` and `XVN30-ETF` are already onboarded with a locked Day 0 in the fixture dataset.
+
+## The routine for every day
+
+Repeat these steps on each of the five days for both `XVN-BAL` and `XVN30-ETF`. Set **Valuation Date** to the day's date first. The day-by-day sections below add the extra steps.
+
+<Steps>
+  <Step title="Open the day (Ops)">
+    On **Daily Valuation**, select **Open Valuation Day** for each fund. The state changes from `NOT_OPENED` to `OPEN`.
+  </Step>
+  <Step title="Load prices (Ops)">
+    On **Market Data & Imports**, upload the day's `eod_equity_prices.csv` with **Upload Prices** and `eod_bond_valuations.csv` with **Upload Bonds**. Each upload creates a staged batch. Select **Inspect** to review it, then **Commit**.
+  </Step>
+  <Step title="Do the day's extra steps">
+    See the section for that day.
+  </Step>
+  <Step title="Draft the valuation (Ops)">
+    On **Daily Valuation**, tick the confirmations from the table below, then select **Draft Valuation**. Compare **NAV (VND)** and **NAVPS (VND)** with the expected results.
+  </Step>
+  <Step title="Import the custodian statements (Ops)">
+    On **Custodian Reconciliation**, leave the profile on **Fund Default Profile**, choose **Final Statement**, and import the day's `.xlsx` statement for each fund with **Import Statement**. The status should be `PENDING_APPROVAL` (except the first file on Day 5).
+  </Step>
+  <Step title="Lock the day (checker)">
+    Sign in as the checker and select **Checker: Approve & Lock Day** for each fund.
+  </Step>
+</Steps>
+
+### Which confirmations to tick
+
+| Day | `XVN-BAL` **Confirm Zero Trades** | `XVN-BAL` **Confirm Zero Flows** | `XVN30-ETF` **Confirm Zero Trades** | `XVN30-ETF` **Confirm Zero Flows** |
+| --- | --- | --- | --- | --- |
+| Day 1 (2026-10-22) | No | No | Yes | Yes |
+| Day 2 (2026-10-23) | Yes | Yes | Yes | Yes |
+| Day 3 (2026-10-26) | No | Yes | Yes | Yes |
+| Day 4 (2026-10-27) | Yes | Yes | Yes | No |
+| Day 5 (2026-10-28) | Yes | Yes | Yes | Yes |
+
+### Custodian statement files
+
+| Day | `XVN-BAL` | `XVN30-ETF` |
+| --- | --- | --- |
+| Day 1 | `day1_thu/custodian_eod_statement_oef.xlsx` | `day1_thu/custodian_eod_statement_etf.xlsx` |
+| Day 2 | `day2_fri/custodian_eod_statement_oef_fri_3day.xlsx` | `day2_fri/custodian_eod_statement_etf_fri_3day.xlsx` |
+| Day 3 | `day3_mon/custodian_eod_statement_oef_mon.xlsx` | `day3_mon/custodian_eod_statement_etf_mon.xlsx` |
+| Day 4 | `day4_tue/custodian_eod_statement_oef_tue.xlsx` | `day4_tue/custodian_eod_statement_etf_tue.xlsx` |
+| Day 5 | `day5_wed/custodian_eod_statement_oef_with_breaks.xlsx`, then `day5_wed/custodian_eod_statement_oef_corrected.xlsx` | `day5_wed/custodian_eod_statement_etf_wed.xlsx` |
+
+## Day 1 (2026-10-22): a blocked order and a valid one
+
+After loading prices, with `XVN-BAL` selected:
+
+1. **PM, see the compliance block.** On **Portfolio & Orders**, run **Run Compliance Check** for a buy of 250,000 shares at 130,000 VND of the equity listed in `day1_thu/broker_executed_trades.csv`. The result shows `FAIL_BLOCK`, because the order would push one issuer above the Circular 98 single-issuer limit. Submitting that order with **Submit Order** fails. See [Compliance rules](/en/reference/compliance-rules).
+2. **PM, submit the valid order.** Submit a `LIMIT` buy of 50,000 shares of the same equity at 130,000 VND. In the order reference field, type the `client_order_ref` value from `broker_executed_trades.csv`, so the broker fill can match the order.
+3. **Checker, approve it** in the order blotter.
+4. **Ops, import the fill and the subscription.** On **Market Data & Imports**, import `day1_thu/broker_executed_trades.csv` with **Import Trades**, then `day1_thu/aggregate_fund_flows_oef.csv` with **Import Flows**. The flow is a subscription (`OEF_SUB`) of 5,000,000,000 VND for 500,000 units.
+
+Then draft, import statements and lock as in the routine.
+
+## Day 2 (2026-10-23): a fallback bond price and a weekend accrual
+
+No extra steps. Two things to notice:
+
+- `day2_fri/eod_bond_valuations.csv` gives one bond the valuation method `PAR_ACCRUED_FALLBACK`: there is no market quote, so the bond is valued at par plus accrued interest.
+- 23 October is a Friday. Interest and fees accrue for three days (Friday, Saturday and Sunday) on this day. On **Daily Valuation**, the accrual section shows the number of accrual days.
+
+## Day 3 (2026-10-26): a stock dividend and new benchmark weights
+
+After opening both days and before loading prices:
+
+1. **Ops, update the benchmark.** On **Fund Setup & Securities**, open **Benchmarks & Profiles**, choose the VN30 benchmark, upload `day3_mon/benchmark_weights_vn30.csv` with **PUT Weights** and `day3_mon/benchmark_index_values.csv` with **Upload Index**.
+2. **Ops, load the corporate action.** On **Market Data & Imports**, upload `day3_mon/corporate_actions.csv` with **Upload CAs**, then commit the batch. It is a 20% stock dividend (20 new shares per 100) whose ex-date is this day.
+
+Then load prices as usual. With `XVN-BAL` selected, the PM submits a `LIMIT` buy of 20,000 shares at 130,000 VND with the `client_order_ref` from `day3_mon/broker_executed_trades.csv`, the checker approves it, and Ops imports that file with **Import Trades**.
+
+## Day 4 (2026-10-27): an in-kind ETF creation
+
+Select `XVN30-ETF`. On **Market Data & Imports**, import `day4_tue/aggregate_fund_flows_etf_inkind.csv` with **Import Flows**. It is an ETF creation (`ETF_CREATE`) of 100,000 units paid with a basket of two equities plus a cash component of 75,493,000 VND. Leave **Confirm Zero Flows** unticked for `XVN30-ETF` on this day.
+
+## Day 5 (2026-10-28): fee invoice and a custodian break
+
+<Steps>
+  <Step title="Settle the October fees while the day is OPEN (Ops, then checker)">
+    With `XVN-BAL` selected and the day still `OPEN` (before drafting), go to **Governance & Reports** and upload `day5_wed/monthly_custodian_fee_invoice.csv` with **Upload Fee Invoice**. It holds three fees for invoice `INV-2026-10-BAL`: `MANAGEMENT` 48,355,168 VND, `CUSTODY` 3,342,386 VND and `FUND_ADMIN` 2,088,991 VND (53,786,545 VND in total). Select **Submit All Staged Settlements**. The variance against X-Invest's accrued fees is 0. The checker then approves each of the three fee types.
+  </Step>
+  <Step title="Draft as usual (Ops)">
+    The fee settlements must be approved first, otherwise drafting fails with `PENDING_APPROVALS_EXIST`.
+  </Step>
+  <Step title="Import the statement with breaks (Ops)">
+    For `XVN-BAL`, import `day5_wed/custodian_eod_statement_oef_with_breaks.xlsx`. The status is `OPEN_BREAKS`. The file has two intentional differences: a 500,000 VND difference in one bond's accrued interest (out of tolerance) and a 1.00 VND difference in NAVPS (within tolerance). On the DMR summary this fund now shows `OPEN_RECON_BREAKS`.
+  </Step>
+  <Step title="Export and re-import (Ops)">
+    Select **Export Breaks CSV** to produce the file you would send to the bank. Then import `day5_wed/custodian_eod_statement_oef_corrected.xlsx`. The first run becomes `SUPERSEDED`, the bond break disappears, the 1.00 VND NAVPS difference stays within tolerance, and the status becomes `PENDING_APPROVAL`.
+  </Step>
+  <Step title="Lock (checker)">
+    Lock both funds as usual.
+  </Step>
+</Steps>
+
+## Expected results
+
+These figures are the draft Shadow NAV values checked by the X-Invest automated tests. NAV is in VND.
+
+| Date | `XVN-BAL` NAV | `XVN-BAL` NAVPS | `XVN30-ETF` NAV | `XVN30-ETF` NAVPS |
+| --- | --- | --- | --- | --- |
+| 2026-10-22 | 254,991,698,142 | 9,999.67 | 499,989,726,027 | 24,999.49 |
+| 2026-10-23 | 254,995,578,952 | 9,999.83 | 499,958,904,742 | 24,997.95 |
+| 2026-10-26 | 254,992,972,436 | 9,999.72 | 499,948,631,614 | 24,997.43 |
+| 2026-10-27 | 254,994,266,000 | 9,999.78 | 502,438,101,697 | 24,996.92 |
+| 2026-10-28 | 254,995,559,524 | 9,999.83 | 502,427,777,626 | 24,996.41 |
+
+If your figure differs, check that every price batch was committed, that every import ran on the right fund and date, and that you ticked the confirmations from the table above.
+
+## After the five days
+
+On **Governance & Reports**, download the audit pack for `XVN-BAL` from 2026-10-21 to 2026-10-28. It has three sheets: `1_Circular98_Compliance_Log`, `2_Shadow_NAV_Recon_Register` and `3_Holdings_Cost_RealizedPnL`. See [Governance and reports](/en/guide/governance-and-reports).

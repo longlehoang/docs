@@ -1,0 +1,171 @@
+---
+title: "Read the DMR summary and act on its alerts"
+description: "What every alert, column and figure on the X-Invest DMR Summary screen means, how each number is calculated, and what to do when a fund shows a HIGH alert."
+sidebarTitle: "DMR summary"
+icon: "layout-dashboard"
+keywords: ["DMR", "daily management report", "alerts", "OPEN_RECON_BREAKS", "MISSING_FINAL_STATEMENT", "PRELIM_RECON_ACTIVE", "AUM", "NAVPS", "Active Share", "turnover"]
+---
+
+The **DMR Summary** screen (`/dmr`) is X-Invest's daily management report: one row per fund with its latest value, returns, trading activity and largest holdings, plus alert banners for funds whose day cannot be locked yet. Portfolio managers, fund operations staff and checkers can open it. This page explains the alert banners first, because they need action, and then every column of the table.
+
+## Choose the report date
+
+The screen opens on the date in the top bar's **Valuation Date**. To look at another day, change **Report Date** and select **Refresh**. Each fund that has finished onboarding has one row. Funds that are still being onboarded do not appear.
+
+## Read an alert banner
+
+An alert appears above the table when a fund's day on the report date is in the `SHADOW_NAV_DRAFTED` state but is not ready to be locked. A fund in any other state never shows an alert. Each banner has four parts:
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+| Part | In this example | Meaning |
+| --- | --- | --- |
+| Severity | `HIGH` | How urgent it is. `HIGH` banners are red, `WARN` banners are amber. With any of the three alerts, the day cannot be locked yet. |
+| Fund code | `XIBAL` | The fund the alert is about. See [Funds](/en/reference/funds) for the fund lineup. |
+| Alert code | `OPEN_RECON_BREAKS` | What is wrong. Each code is explained below and in [Alert codes](/en/reference/alert-codes). |
+| Message | `XIBAL has unresolved ... on 2026-11-27` | The same problem in words, with the valuation date it refers to. |
+
+## The three alerts
+
+X-Invest checks them in this order. A fund with no statement gets only `MISSING_FINAL_STATEMENT`. A fund with a preliminary statement that also has unexplained breaks gets both `PRELIM_RECON_ACTIVE` and `OPEN_RECON_BREAKS`. All three point at the [Custodian reconciliation](/en/guide/custodian-reconciliation) step of the [daily cycle](/en/guide/daily-cycle).
+
+### MISSING_FINAL_STATEMENT (HIGH)
+
+```text
+[HIGH] XIEQF (MISSING_FINAL_STATEMENT) — XIEQF is in SHADOW_NAV_DRAFTED on 2026-11-27 without a custodian statement
+```
+
+**What it means:** X-Invest has drafted the fund's Shadow NAV (its own calculation of the fund's value) for that day, but nobody has imported any statement from the custodian bank for the same fund and day. There is nothing to compare the draft with, so the day cannot be locked.
+
+**What to do:**
+
+<Steps>
+  <Step title="Get the statement">
+    Fund operations gets the custodian bank's end-of-day statement for that fund and date.
+  </Step>
+  <Step title="Import it">
+    On **Custodian Reconciliation**, select the fund and date in the top bar, choose **Final Statement** as the **Statement Stage**, and select **Import Statement**.
+  </Step>
+  <Step title="Check the result">
+    If the reconciliation status is `PENDING_APPROVAL`, ask the checker to lock the day. If it is `OPEN_BREAKS`, the alert changes to `OPEN_RECON_BREAKS`; continue below.
+  </Step>
+</Steps>
+
+### OPEN_RECON_BREAKS (HIGH)
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+**What it means:** The custodian statement was imported and compared with X-Invest line by line. At least one line differs by more than the fund's tolerance (a break), and that break has no resolution note yet. The reconciliation status is `OPEN_BREAKS` and the checker cannot lock the day.
+
+**What to do:** On **Custodian Reconciliation**, set the filter to **Out of Tolerance Only** and look at each break. Then take one of three paths:
+
+| Cause of the break | Action | Who |
+| --- | --- | --- |
+| The difference is understood and acceptable (for example a timing difference the bank confirms) | Write a **Resolution Note** on the break and select **Save**. When every out-of-tolerance break has a note, the status changes to `PENDING_APPROVAL` by itself. | Fund operations |
+| The custodian bank's figure is wrong | Select **Export Breaks CSV**, send the file to the bank, and import the corrected statement when it arrives. The old run becomes `SUPERSEDED`. | Fund operations |
+| X-Invest's own data is wrong (missing trade, wrong price, missing fee) | On **Daily Valuation**, type a reason and select **Revert to OPEN**, fix the data, draft again, and import the statement again. | Fund operations |
+
+After the status reaches `PENDING_APPROVAL`, the checker selects **Checker: Approve & Lock Day**.
+
+### PRELIM_RECON_ACTIVE (WARN)
+
+**What it means:** The active reconciliation was made from a **Preliminary Statement**. That is useful for finding problems early, but X-Invest never locks a day on a preliminary statement.
+
+**What to do:** Import the custodian's **Final Statement** for the same fund and day. If the preliminary run also has out-of-tolerance breaks without notes, the fund shows `OPEN_RECON_BREAKS` as well. Importing the final statement replaces the preliminary run, so fix the breaks against the final figures.
+
+## The fund table
+
+Each row is built from the fund's latest Shadow NAV snapshot dated on or before the report date. A snapshot is the stored result of a draft or a locked valuation day. Superseded drafts are ignored.
+
+| Column | What it shows |
+| --- | --- |
+| **Fund** | Fund code and full name. |
+| **Type** | `OEF` (open-end fund) or `ETF` (exchange-traded fund). |
+| **Snapshot Date** | The valuation date of the snapshot the row uses. It can be earlier than the report date if the fund has not drafted that day yet. |
+| **Snapshot / Stage** | The snapshot's status (`DRAFT` or `LOCKED`) and the state of the fund's day on the snapshot date. A `DRAFT` value is not final. |
+| **Requested Day** | The state of the fund's day on the report date itself: `NOT_OPENED`, `OPEN`, `SHADOW_NAV_DRAFTED` or `LOCKED`. |
+| **Recon** | The status of the custodian reconciliation for the snapshot date: `OPEN_BREAKS`, `PENDING_APPROVAL` or `RECONCILED`. Empty when no statement has been imported. |
+| **AUM (VND)** | The snapshot's gross asset value (GAV): everything the fund owns, before liabilities are deducted. |
+| **NAV (VND)** | The snapshot's net asset value: GAV minus liabilities. |
+| **NAVPS** | NAV per fund unit, rounded to the fund's configured number of decimals. |
+| **1D %**, **MTD %**, **YTD %** | Change in NAVPS over one day, month to date and year to date. See the formulas below. |
+| **Turnover MTD %** | How much of the fund was traded this month, excluding trading that only invested new money or paid out redemptions. |
+| **Active Share %** | How different the fund's equity holdings are from its benchmark, from 0 (identical) to 100 (nothing in common). |
+| **Top Holdings** | Select **View** to see the five largest holdings. |
+
+An empty cell means X-Invest has no basis for the figure yet, for example no earlier locked snapshot to measure a return from.
+
+<Note>
+Use the [Glossary](/en/reference/glossary) for GAV, NAV, NAVPS, benchmark and other terms.
+</Note>
+
+### How the returns are calculated
+
+All three returns compare the snapshot's NAVPS with a starting NAVPS taken only from **locked** snapshots:
+
+```text
+return % = (NAVPS on snapshot date / starting NAVPS - 1) x 100
+```
+
+| Return | Starting NAVPS |
+| --- | --- |
+| **1D %** | The last locked snapshot before the snapshot date. |
+| **MTD %** | The last locked snapshot before the first day of the month. If there is none (a fund launched this month), the first locked snapshot within the month. |
+| **YTD %** | The last locked snapshot before 1 January. If there is none, the first locked snapshot within the year. |
+
+The result is rounded to 4 decimal places with the fund's rounding mode. Returns are based on NAVPS only; the calculation does not add back distributions.
+
+### How Turnover MTD % is calculated
+
+X-Invest takes all trades and fund flows from the first day of the month to the snapshot date, ignoring anything that was reversed:
+
+1. **Net buys** = equity and bond purchases minus subscription cash received (OEF subscriptions, or the cash part of ETF creations), floored at zero.
+2. **Net sells** = equity and bond sale proceeds minus redemption cash paid out (OEF redemptions, or the cash part of ETF redemptions), floored at zero.
+3. **Average NAV** = the average NAV of the month's draft and locked snapshots, one per day.
+
+```text
+Turnover MTD % = min(net buys, net sells) / average NAV x 100
+```
+
+Taking the smaller of buys and sells after removing flows means that investing new money or raising cash for redemptions does not count as turnover.
+
+### How Active Share % is calculated
+
+Active Share appears only for funds linked to a benchmark that has constituent weights for the snapshot date. X-Invest compares each equity's weight in the fund (market value divided by NAV) with its weight in the benchmark:
+
+```text
+Active Share % = 0.5 x ( sum over all equities of |fund weight - benchmark weight|
+                         + |fund non-equity weight - benchmark non-equity weight| )
+```
+
+The non-equity weight is 100 minus the sum of equity weights, so cash, bonds and deposits count as one extra position. The result is kept between 0 and 100 and rounded to 4 decimal places.
+
+### The top five holdings
+
+Select **View** in **Top Holdings** to open the fund's five largest open positions on the snapshot date, ordered by market value. Select **Hide** to close it.
+
+| Column | What it shows |
+| --- | --- |
+| **Ticker** | Security code. |
+| **Asset Class** | `EQUITY`, `BOND` or `TERM_DEPOSIT`. |
+| **Qty** | Total quantity held, including shares bought but not yet settled and shares from corporate actions not yet listed. |
+| **Market Value (VND)** | Quantity times the valuation price. |
+| **% NAV**, **% GAV** | Market value as a share of the snapshot's NAV and GAV. |
+| **Price Source** | Where the valuation price came from, see below. |
+
+| Price source | Meaning |
+| --- | --- |
+| `MARKET_QUOTE` | The end-of-day market price or bond quote that was imported. |
+| `PAR_ACCRUED_FALLBACK` | A bond without a market quote, valued at par plus accrued interest. |
+| `FUND_OVERRIDE` | A price override that the checker approved for this fund. |
+| `COST_PROVISIONAL` | No price was found, so the holding is shown at its average cost. Treat the figure as provisional. |
+
+## Related pages
+
+- [Alert codes](/en/reference/alert-codes) lists every alert with its trigger and fix.
+- [Statuses](/en/reference/statuses) lists day, snapshot and reconciliation statuses.
+- [Troubleshooting](/en/guide/troubleshooting) covers other errors you may see.

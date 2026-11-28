@@ -1,0 +1,171 @@
+---
+title: "Đọc báo cáo DMR và xử lý cảnh báo"
+description: "Ý nghĩa của từng cảnh báo, cột và chỉ số trên màn hình DMR Summary của X-Invest, cách tính từng con số, và việc cần làm khi một quỹ có cảnh báo HIGH."
+sidebarTitle: "Báo cáo DMR"
+icon: "layout-dashboard"
+keywords: ["DMR", "báo cáo quản trị hằng ngày", "cảnh báo", "OPEN_RECON_BREAKS", "MISSING_FINAL_STATEMENT", "PRELIM_RECON_ACTIVE", "AUM", "NAVPS", "Active Share", "vòng quay danh mục"]
+---
+
+Màn hình **DMR Summary** (`/dmr`) là báo cáo quản trị hằng ngày (Daily Management Report) của X-Invest: mỗi quỹ một dòng gồm giá trị mới nhất, lợi nhuận, hoạt động giao dịch và các khoản nắm giữ lớn nhất, kèm các dải cảnh báo cho những quỹ có ngày chưa thể khóa. Quản lý danh mục, vận hành quỹ và checker đều mở được màn hình này. Trang này giải thích các dải cảnh báo trước, vì chúng cần xử lý, rồi đến từng cột của bảng.
+
+## Chọn ngày báo cáo
+
+Màn hình mở theo ngày trong ô **Valuation Date** trên thanh tiêu đề. Để xem ngày khác, đổi **Report Date** và chọn **Refresh**. Mỗi quỹ đã hoàn tất khởi tạo có một dòng. Quỹ đang khởi tạo không xuất hiện.
+
+## Đọc một dải cảnh báo
+
+Cảnh báo xuất hiện phía trên bảng khi ngày của một quỹ vào ngày báo cáo đang ở trạng thái `SHADOW_NAV_DRAFTED` nhưng chưa sẵn sàng để khóa. Quỹ ở trạng thái khác không bao giờ có cảnh báo. Mỗi dải có bốn phần:
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+| Phần | Trong ví dụ này | Ý nghĩa |
+| --- | --- | --- |
+| Mức độ | `HIGH` | Mức khẩn cấp. Dải `HIGH` màu đỏ, dải `WARN` màu vàng cam. Với bất kỳ cảnh báo nào trong ba loại, ngày chưa thể khóa. |
+| Mã quỹ | `XIBAL` | Quỹ mà cảnh báo nói đến. Xem [Danh sách quỹ](/vi/reference/funds). |
+| Mã cảnh báo | `OPEN_RECON_BREAKS` | Điều gì đang sai. Mỗi mã được giải thích bên dưới và trong [Mã cảnh báo](/vi/reference/alert-codes). |
+| Thông điệp | `XIBAL has unresolved ... on 2026-11-27` | Cùng vấn đề đó viết bằng lời (tiếng Anh), kèm ngày định giá liên quan. |
+
+## Ba loại cảnh báo
+
+X-Invest kiểm tra theo thứ tự dưới đây. Quỹ chưa có sao kê chỉ nhận `MISSING_FINAL_STATEMENT`. Quỹ có sao kê sơ bộ mà còn sai lệch chưa giải trình sẽ nhận cả `PRELIM_RECON_ACTIVE` lẫn `OPEN_RECON_BREAKS`. Cả ba đều chỉ về bước [Đối chiếu lưu ký](/vi/guide/custodian-reconciliation) trong [chu trình hằng ngày](/vi/guide/daily-cycle).
+
+### MISSING_FINAL_STATEMENT (HIGH)
+
+```text
+[HIGH] XIEQF (MISSING_FINAL_STATEMENT) — XIEQF is in SHADOW_NAV_DRAFTED on 2026-11-27 without a custodian statement
+```
+
+**Ý nghĩa:** X-Invest đã tính nháp Shadow NAV (giá trị quỹ do công ty tự tính) cho ngày đó, nhưng chưa ai nhập sao kê nào của ngân hàng lưu ký cho cùng quỹ và cùng ngày. Không có gì để so sánh với bản nháp, nên chưa thể khóa ngày.
+
+**Việc cần làm:**
+
+<Steps>
+  <Step title="Lấy sao kê">
+    Vận hành quỹ lấy sao kê cuối ngày của ngân hàng lưu ký cho quỹ và ngày đó.
+  </Step>
+  <Step title="Nhập sao kê">
+    Trên **Custodian Reconciliation**, chọn quỹ và ngày trên thanh tiêu đề, chọn **Final Statement** ở **Statement Stage**, rồi chọn **Import Statement**.
+  </Step>
+  <Step title="Kiểm tra kết quả">
+    Nếu trạng thái đối chiếu là `PENDING_APPROVAL`, nhờ checker khóa ngày. Nếu là `OPEN_BREAKS`, cảnh báo đổi thành `OPEN_RECON_BREAKS`; làm tiếp như mục dưới.
+  </Step>
+</Steps>
+
+### OPEN_RECON_BREAKS (HIGH)
+
+```text
+[HIGH] XIBAL (OPEN_RECON_BREAKS) — XIBAL has unresolved out-of-tolerance custodian breaks on 2026-11-27
+```
+
+**Ý nghĩa:** Sao kê lưu ký đã được nhập và so sánh từng dòng với X-Invest. Có ít nhất một dòng chênh lệch vượt dung sai của quỹ (một sai lệch), và sai lệch đó chưa có ghi chú giải trình. Trạng thái đối chiếu là `OPEN_BREAKS` và checker chưa thể khóa ngày.
+
+**Việc cần làm:** Trên **Custodian Reconciliation**, đặt bộ lọc **Out of Tolerance Only** và xem từng sai lệch. Sau đó chọn một trong ba cách:
+
+| Nguyên nhân sai lệch | Cách xử lý | Ai |
+| --- | --- | --- |
+| Chênh lệch đã rõ và chấp nhận được (ví dụ chênh lệch thời điểm mà ngân hàng xác nhận) | Ghi **Resolution Note** cho sai lệch và chọn **Save**. Khi mọi sai lệch vượt dung sai đều có ghi chú, trạng thái tự chuyển sang `PENDING_APPROVAL`. | Vận hành quỹ |
+| Số liệu của ngân hàng lưu ký bị sai | Chọn **Export Breaks CSV**, gửi file cho ngân hàng, và nhập sao kê đã sửa khi nhận được. Phiên cũ chuyển sang `SUPERSEDED`. | Vận hành quỹ |
+| Dữ liệu của chính X-Invest bị sai (thiếu giao dịch, sai giá, thiếu phí) | Trên **Daily Valuation**, nhập lý do và chọn **Revert to OPEN**, sửa dữ liệu, tính nháp lại và nhập lại sao kê. | Vận hành quỹ |
+
+Khi trạng thái đã là `PENDING_APPROVAL`, checker chọn **Checker: Approve & Lock Day**.
+
+### PRELIM_RECON_ACTIVE (WARN)
+
+**Ý nghĩa:** Phiên đối chiếu đang hiệu lực được tạo từ **Preliminary Statement** (sao kê sơ bộ). Cách này hữu ích để phát hiện vấn đề sớm, nhưng X-Invest không bao giờ khóa ngày dựa trên sao kê sơ bộ.
+
+**Việc cần làm:** Nhập **Final Statement** (sao kê chính thức) của ngân hàng lưu ký cho cùng quỹ và cùng ngày. Nếu phiên sơ bộ cũng có sai lệch vượt dung sai chưa có ghi chú, quỹ hiện thêm `OPEN_RECON_BREAKS`. Việc nhập sao kê chính thức sẽ thay thế phiên sơ bộ, nên hãy xử lý sai lệch theo số liệu chính thức.
+
+## Bảng các quỹ
+
+Mỗi dòng được dựng từ snapshot Shadow NAV mới nhất của quỹ có ngày định giá bằng hoặc trước ngày báo cáo. Snapshot là kết quả được lưu của một lần tính nháp hoặc một ngày định giá đã khóa. Các bản nháp đã bị thay thế được bỏ qua.
+
+| Cột | Nội dung |
+| --- | --- |
+| **Fund** | Mã quỹ và tên đầy đủ. |
+| **Type** | `OEF` (quỹ mở) hoặc `ETF` (quỹ hoán đổi danh mục). |
+| **Snapshot Date** | Ngày định giá của snapshot mà dòng đang dùng. Ngày này có thể sớm hơn ngày báo cáo nếu quỹ chưa tính nháp ngày đó. |
+| **Snapshot / Stage** | Trạng thái của snapshot (`DRAFT` hoặc `LOCKED`) và trạng thái ngày của quỹ tại ngày snapshot. Giá trị `DRAFT` chưa phải số cuối cùng. |
+| **Requested Day** | Trạng thái ngày của quỹ đúng vào ngày báo cáo: `NOT_OPENED`, `OPEN`, `SHADOW_NAV_DRAFTED` hoặc `LOCKED`. |
+| **Recon** | Trạng thái đối chiếu lưu ký tại ngày snapshot: `OPEN_BREAKS`, `PENDING_APPROVAL` hoặc `RECONCILED`. Để trống khi chưa nhập sao kê. |
+| **AUM (VND)** | Tổng giá trị tài sản (GAV) của snapshot: toàn bộ tài sản quỹ sở hữu, trước khi trừ nợ phải trả. |
+| **NAV (VND)** | Giá trị tài sản ròng của snapshot: GAV trừ nợ phải trả. |
+| **NAVPS** | NAV trên một đơn vị quỹ, làm tròn theo số chữ số thập phân cấu hình cho quỹ. |
+| **1D %**, **MTD %**, **YTD %** | Thay đổi của NAVPS trong một ngày, từ đầu tháng và từ đầu năm. Xem công thức bên dưới. |
+| **Turnover MTD %** | Tỷ lệ danh mục được giao dịch trong tháng, không tính phần giao dịch chỉ để đầu tư tiền mới hoặc chi trả lệnh bán chứng chỉ quỹ. |
+| **Active Share %** | Mức khác biệt giữa danh mục cổ phiếu của quỹ và chỉ số tham chiếu, từ 0 (giống hệt) đến 100 (không có điểm chung). |
+| **Top Holdings** | Chọn **View** để xem năm khoản nắm giữ lớn nhất. |
+
+Ô trống nghĩa là X-Invest chưa có cơ sở để tính con số đó, ví dụ chưa có snapshot đã khóa nào trước đó để tính lợi nhuận.
+
+<Note>
+Xem [Bảng thuật ngữ](/vi/reference/glossary) cho GAV, NAV, NAVPS, chỉ số tham chiếu và các thuật ngữ khác.
+</Note>
+
+### Cách tính lợi nhuận
+
+Cả ba chỉ số lợi nhuận so sánh NAVPS của snapshot với một NAVPS gốc chỉ lấy từ các snapshot **đã khóa**:
+
+```text
+lợi nhuận % = (NAVPS tại ngày snapshot / NAVPS gốc - 1) x 100
+```
+
+| Chỉ số | NAVPS gốc |
+| --- | --- |
+| **1D %** | Snapshot đã khóa gần nhất trước ngày snapshot. |
+| **MTD %** | Snapshot đã khóa gần nhất trước ngày đầu tháng. Nếu không có (quỹ ra mắt trong tháng), lấy snapshot đã khóa đầu tiên trong tháng. |
+| **YTD %** | Snapshot đã khóa gần nhất trước ngày 1 tháng 1. Nếu không có, lấy snapshot đã khóa đầu tiên trong năm. |
+
+Kết quả được làm tròn 4 chữ số thập phân theo cách làm tròn của quỹ. Lợi nhuận chỉ dựa trên NAVPS; công thức không cộng lại các khoản phân phối.
+
+### Cách tính Turnover MTD %
+
+X-Invest lấy mọi giao dịch và dòng tiền chứng chỉ quỹ từ ngày đầu tháng đến ngày snapshot, bỏ qua những gì đã bị đảo:
+
+1. **Mua ròng** = giá trị mua cổ phiếu và trái phiếu trừ tiền mua chứng chỉ quỹ nhận được (lệnh mua của quỹ mở, hoặc phần tiền mặt của lệnh tạo đơn vị ETF), không nhỏ hơn 0.
+2. **Bán ròng** = tiền bán cổ phiếu và trái phiếu trừ tiền chi trả lệnh bán chứng chỉ quỹ (lệnh bán của quỹ mở, hoặc phần tiền mặt của lệnh mua lại đơn vị ETF), không nhỏ hơn 0.
+3. **NAV bình quân** = trung bình NAV của các snapshot nháp và đã khóa trong tháng, mỗi ngày một snapshot.
+
+```text
+Turnover MTD % = min(mua ròng, bán ròng) / NAV bình quân x 100
+```
+
+Lấy số nhỏ hơn giữa mua và bán sau khi trừ dòng tiền nghĩa là việc đầu tư tiền mới hoặc bán bớt để trả lệnh bán chứng chỉ quỹ không bị tính là vòng quay danh mục.
+
+### Cách tính Active Share %
+
+Active Share chỉ xuất hiện với quỹ có gắn chỉ số tham chiếu và chỉ số đó có tỷ trọng thành phần tại ngày snapshot. X-Invest so sánh tỷ trọng của từng cổ phiếu trong quỹ (giá trị thị trường chia NAV) với tỷ trọng của nó trong chỉ số:
+
+```text
+Active Share % = 0.5 x ( tổng trên mọi cổ phiếu của |tỷ trọng quỹ - tỷ trọng chỉ số|
+                         + |tỷ trọng phi cổ phiếu của quỹ - tỷ trọng phi cổ phiếu của chỉ số| )
+```
+
+Tỷ trọng phi cổ phiếu bằng 100 trừ tổng tỷ trọng cổ phiếu, nên tiền, trái phiếu và tiền gửi được tính như một vị thế riêng. Kết quả nằm trong khoảng 0 đến 100 và được làm tròn 4 chữ số thập phân.
+
+### Năm khoản nắm giữ lớn nhất
+
+Chọn **View** ở cột **Top Holdings** để mở năm vị thế lớn nhất của quỹ tại ngày snapshot, sắp xếp theo giá trị thị trường. Chọn **Hide** để đóng.
+
+| Cột | Nội dung |
+| --- | --- |
+| **Ticker** | Mã chứng khoán. |
+| **Asset Class** | `EQUITY`, `BOND` hoặc `TERM_DEPOSIT`. |
+| **Qty** | Tổng số lượng nắm giữ, kể cả cổ phiếu đã mua nhưng chưa về và cổ phiếu từ sự kiện quyền chưa niêm yết. |
+| **Market Value (VND)** | Số lượng nhân giá định giá. |
+| **% NAV**, **% GAV** | Giá trị thị trường tính theo phần trăm NAV và GAV của snapshot. |
+| **Price Source** | Nguồn của giá định giá, xem bên dưới. |
+
+| Nguồn giá | Ý nghĩa |
+| --- | --- |
+| `MARKET_QUOTE` | Giá thị trường cuối ngày hoặc giá trái phiếu đã được nhập. |
+| `PAR_ACCRUED_FALLBACK` | Trái phiếu không có giá thị trường, được định giá bằng mệnh giá cộng lãi dự thu. |
+| `FUND_OVERRIDE` | Giá sửa tay đã được checker duyệt cho quỹ này. |
+| `COST_PROVISIONAL` | Không tìm thấy giá, nên khoản nắm giữ hiển thị theo giá vốn bình quân. Hãy coi đây là số tạm tính. |
+
+## Trang liên quan
+
+- [Mã cảnh báo](/vi/reference/alert-codes) liệt kê mọi cảnh báo kèm điều kiện phát sinh và cách xử lý.
+- [Trạng thái](/vi/reference/statuses) liệt kê trạng thái của ngày, snapshot và đối chiếu.
+- [Xử lý sự cố](/vi/guide/troubleshooting) hướng dẫn các lỗi khác bạn có thể gặp.

@@ -37,16 +37,22 @@
               {
                 "group": "Daily work",
                 "pages": [
+                  "en/guide/daily-cycle",
+                  "en/guide/dmr-summary",
                   "en/guide/onboarding",
                   "en/guide/portfolio-and-rebalance",
                   "en/guide/ingestion",
                   "en/guide/daily-shadow-nav",
-                  "en/guide/custodian-reconciliation"
+                  "en/guide/custodian-reconciliation",
+                  "en/guide/governance-and-reports"
                 ]
               },
               {
                 "group": "Help",
-                "pages": []
+                "pages": [
+                  "en/guide/troubleshooting",
+                  "en/guide/five-day-scenario"
+                ]
               }
             ]
           },
@@ -55,7 +61,9 @@
             "groups": [
               {
                 "group": "Lookup tables",
-                "pages": []
+                "pages": [
+                  "en/reference/glossary"
+                ]
               }
             ]
           },
@@ -92,16 +100,22 @@
               {
                 "group": "Công việc hằng ngày",
                 "pages": [
+                  "vi/guide/daily-cycle",
+                  "vi/guide/dmr-summary",
                   "vi/guide/onboarding",
                   "vi/guide/portfolio-and-rebalance",
                   "vi/guide/ingestion",
                   "vi/guide/daily-shadow-nav",
-                  "vi/guide/custodian-reconciliation"
+                  "vi/guide/custodian-reconciliation",
+                  "vi/guide/governance-and-reports"
                 ]
               },
               {
                 "group": "Hỗ trợ",
-                "pages": []
+                "pages": [
+                  "vi/guide/troubleshooting",
+                  "vi/guide/five-day-scenario"
+                ]
               }
             ]
           },
@@ -110,7 +124,9 @@
             "groups": [
               {
                 "group": "Bảng tra cứu",
-                "pages": []
+                "pages": [
+                  "vi/reference/glossary"
+                ]
               }
             ]
           },

@@ -1,0 +1,252 @@
+---
+title: "Open the day, draft Shadow NAV and lock it"
+description: "Run a fund's valuation day on Daily Valuation: open the day, review accruals and flows, draft the Shadow NAV, revert it if needed, and lock it with a checker."
+sidebarTitle: "Daily valuation"
+keywords: ["daily valuation", "Shadow NAV", "open valuation day", "draft valuation", "lock day", "accruals", "NAVPS", "GAV", "price override", "prior-period adjustment", "revert"]
+icon: "calculator"
+---
+
+The **Daily Valuation** screen (address `/daily-nav`) is where fund operations run one fund's valuation for one day. X-Invest calculates its own copy of the fund's net asset value, called the [Shadow NAV](/en/reference/glossary), so you can check the custodian bank's official figure against it. You open the day, bring in everything that happened, draft the Shadow NAV, and a checker locks it once the custodian's statement matches.
+
+## Who uses this screen
+
+| Role | What they can do here |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Open the day, add flows, request price overrides, reversals and prior-period adjustments, stage fee refunds, draft and revert the Shadow NAV. |
+| `COMPLIANCE_CHECKER` | Approve overrides, reversals, adjustments and refunds. Lock the day. |
+| `PORTFOLIO_MANAGER` | View only. |
+| `ADMIN` | No access. |
+
+## The day's states
+
+The badge next to the title shows where the day stands:
+
+| State | Meaning | Who moves it on |
+| :--- | :--- | :--- |
+| `NOT_OPENED` | Nothing has happened for this fund and date yet. | Fund operations click **Open Valuation Day**. |
+| `OPEN` | The day is open for trades, flows, prices and adjustments. | Fund operations click **Draft Valuation**. |
+| `SHADOW_NAV_DRAFTED` | The Shadow NAV is calculated and waits for the custodian check. | A checker locks it, or fund operations revert it to `OPEN`. |
+| `LOCKED` | Final. The day can no longer change. | Nobody. Corrections go on a later day. |
+
+Only one day per fund can be `OPEN` or `SHADOW_NAV_DRAFTED` at a time, and days open in strict order: the next business day after the last locked one. See [The daily cycle](/en/guide/daily-cycle) for how this fits with the other screens.
+
+## Screen layout
+
+The top card is titled **Daily Valuation Pipeline**, followed by the fund code and date. Under the title, a line shows **Pending Approvals**, **Pending Orders** and **Missing Quotes** (securities that have no price for the day). Five figures follow: **GAV (VND)**, **Total Liabilities (VND)**, **NAV (VND)**, **Outstanding Units** and **NAVPS (VND)**.
+
+The cards below are:
+
+- **Valuation Positions & Price Sources**: **Ticker**, **Asset Class**, **Total Qty**, **Blocked Qty**, **Sellable Qty**, **Market Price (VND)**, **Price Source / Date**, **Market Value (VND)**.
+- **Fee & Term-Deposit Accruals**: **Type / Ticker**, **Base (VND)**, **Daily Accrual (VND)**.
+- **Fund Flows on** the date: **Ref**, **Type**, **Cash (VND)**, **Units Delta**, **Applied NAVPS**, **Settle**.
+- **Valuation Price Overrides**, **Reversals & Prior-Period Adjustments** and **Broker & Operating Fee Refunds**.
+
+## Run a valuation day
+
+<Steps>
+  <Step title="Open the day">
+    Select the fund and the date in the top bar. As `FUND_OPERATIONS`, click **Open Valuation Day**. X-Invest carries forward yesterday's balances and automatically settles what falls due today: trades with settlement date on or before today, bond coupons and maturities, maturing term deposits and their rollovers, and fund flows. It also processes corporate actions whose ex-date has arrived. The state becomes `OPEN`.
+  </Step>
+  <Step title="Bring in the day's data">
+    On [Market Data & Imports](/en/guide/ingestion), commit the day's prices and bond valuations, and import broker trades and fund flows. Approve any pending orders and trades on [Portfolio & Orders](/en/guide/portfolio-and-rebalance).
+  </Step>
+  <Step title="Review accruals">
+    Check **Fee & Term-Deposit Accruals**. Each fee shows its base and the amount accrued for today. Term deposits show their interest for today.
+  </Step>
+  <Step title="Draft the valuation">
+    If the fund had no trades today, tick **Confirm Zero Trades**. If it had no subscriptions or redemptions, tick **Confirm Zero Flows**. Click **Draft Valuation**. The state becomes `SHADOW_NAV_DRAFTED` and the five figures fill in.
+  </Step>
+  <Step title="Reconcile with the custodian">
+    Import the custodian's statement on [Custodian Reconciliation](/en/guide/custodian-reconciliation) and clear any breaks.
+  </Step>
+  <Step title="Lock the day">
+    A `COMPLIANCE_CHECKER` clicks **Checker: Lock Day** here, or **Checker: Approve & Lock Day** on the reconciliation screen. The state becomes `LOCKED`.
+  </Step>
+</Steps>
+
+### Why the draft can be refused
+
+| Error code | Reason | What to do |
+| :--- | :--- | :--- |
+| `CONFIRM_ZERO_TRADES_REQUIRED` | No trades were booked today and you did not confirm that. | Tick **Confirm Zero Trades** if that is correct, or import the trades. |
+| `CONFIRM_ZERO_FLOWS_REQUIRED` | No flows were booked today and you did not confirm that. | Tick **Confirm Zero Flows**, or import the flows. |
+| `MISSING_QUOTES` | One or more held securities have no price for the day. | Commit prices, or request a price override. |
+| `DAY_NOT_OPEN` | The day is not `OPEN`. | Open it first, or revert a drafted day. |
+
+### Why the lock can be refused
+
+| Error code | Reason |
+| :--- | :--- |
+| `RECONCILIATION_REQUIRED` | No custodian statement has been imported for the day. |
+| `RECONCILIATION_NOT_READY` | The reconciliation still has unexplained breaks. It must be `PENDING_APPROVAL`. |
+| `PRELIM_RECON_NOT_LOCKABLE` | Only a preliminary statement was imported. Import the final one. |
+| `PENDING_APPROVALS_EXIST` | Some items for the fund still wait for a checker. |
+| `FOUR_EYES_VIOLATION` | The checker drafted the Shadow NAV or imported the statement. Another person must lock. |
+
+## How the Shadow NAV is calculated
+
+X-Invest adds up what the fund owns and subtracts what it owes:
+
+- **GAV** (gross asset value) = market value of securities + term deposits (principal plus accrued interest) + settled cash + money receivable from unsettled sales + dividends and coupons receivable + subscriptions receivable.
+- **Total liabilities** = money payable for unsettled purchases + redemptions payable + accrued fees.
+- **NAV** = GAV minus total liabilities.
+- **NAVPS** (NAV per unit) = NAV divided by outstanding units, rounded to the fund's NAVPS scale (2 or 4 decimals) with the fund's rounding mode.
+
+All amounts are whole đồng. Try it with your own numbers:
+
+<NavCalculator />
+
+<Visibility for="agents">
+
+| Line | Formula |
+| :--- | :--- |
+| GAV | Securities market value + term deposits (principal + accrued interest) + settled cash + unsettled sale receivables + dividend and coupon receivables + subscription receivables |
+| Total liabilities | Unsettled purchase payables + redemption payables + accrued fees |
+| NAV | GAV minus total liabilities |
+| NAVPS | NAV / outstanding units, rounded to 2 or 4 decimals with `HALF_UP` or `HALF_EVEN` |
+
+</Visibility>
+
+<Note>
+This calculator is simplified. It groups receivables and payables into single inputs, and the example values are made up. X-Invest itself values each position from its committed price, and bonds without a market quote use par plus accrued interest.
+</Note>
+
+### How fees accrue
+
+Each fee in the fund's fee schedule accrues daily on its base, either the previous day's NAV (`PREVIOUS_NAV`) or today's GAV (`CURRENT_GAV`). For a tiered fee, each slice of the base is charged at its own annual rate. The day's amount is:
+
+```text
+daily fee = sum over tiers (slice of base x annual rate in bps) x accrual days / (10,000 x 365)
+```
+
+The number of accrual days depends on the fund's roll policy. With `FRIDAY_INCLUSIVE`, a Friday accrues three days (Friday, Saturday, Sunday). With `MONDAY_INCLUSIVE`, the Monday carries the weekend instead.
+
+## Fix something before the day is locked
+
+<AccordionGroup>
+  <Accordion title="Revert a drafted day">
+    While the day is `SHADOW_NAV_DRAFTED`, fund operations type a reason (for example "post late trade") and click **Revert to OPEN**. X-Invest reverses the day's accruals, marks the draft as superseded and reopens the day. Add the missing data, then draft again.
+  </Accordion>
+  <Accordion title="Add a flow by hand">
+    In the flows card, enter a **Flow Ref**, choose `OEF_SUB`, `OEF_RED`, `ETF_CREATE` or `ETF_REDEEM`, fill in **Gross Cash**, **Units Delta** and **Applied NAVPS**, and click **Add Flow**.
+  </Accordion>
+  <Accordion title="Override a price">
+    If a security has no usable price, pick it under **Valuation Price Overrides**, enter **Clean Price** (and **Dirty Price** for a bond) and a **Reason**, and click **Request Override**. A checker clicks **Approve**. The override is for the open day only.
+  </Accordion>
+  <Accordion title="Reverse a booked entry">
+    Under **Reversals & Prior-Period Adjustments**, enter the **Reverses Entry ID** and a **Reason**, and click **Request Reversal**. A checker approves it. You must reverse the most recent manual entry first (`LIFO_VIOLATION` otherwise), and automatic settlement entries cannot be reversed.
+  </Accordion>
+  <Accordion title="Record a fee refund">
+    Under **Broker & Operating Fee Refunds**, enter a **Refund Ref**, choose a broker commission rebate or a fee type, enter **Amount (VND)** and a reason, and click **Stage Refund**. A checker approves or rejects it.
+  </Accordion>
+</AccordionGroup>
+
+## Correct a day that is already locked
+
+A locked day never changes. To correct it, record a **prior-period adjustment** (PPA) on the current open day: set the past date it corrects, choose the fee type if relevant, the debit and credit accounts (**Dr Acct**, **Cr Acct**), the **Amount** and a reason, then click **Submit PPA**. A checker approves it. The adjustment cannot target a date inside a month that is already period-locked (`PERIOD_LOCKED`).
+
+## Related pages
+
+- [Custodian Reconciliation](/en/guide/custodian-reconciliation) for the step between drafting and locking.
+- [Statuses](/en/reference/statuses) for every day, snapshot and approval status.
+- [Glossary](/en/reference/glossary) for GAV, NAV, NAVPS and accruals.
+
+export const NavCalculator = () => {
+  const [v, setV] = useState({
+    securities: "180000000000",
+    deposits: "50000000000",
+    cash: "20000000000",
+    receivables: "5000000000",
+    payables: "4000000000",
+    fees: "300000000",
+    units: "25000000",
+  });
+  const [scale, setScale] = useState(2);
+  const [mode, setMode] = useState("HALF_UP");
+
+  const toInt = (s) => {
+    const c = String(s).replace(/[^0-9-]/g, "");
+    if (c === "" || c === "-") return BigInt(0);
+    return BigInt(c);
+  };
+  const group = (b) => {
+    const neg = b < BigInt(0);
+    const s = (neg ? -b : b).toString();
+    const g = s.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (neg ? "-" : "") + g;
+  };
+  const parseUnits = (s) => {
+    const c = String(s).replace(/[^0-9.]/g, "");
+    const parts = c.split(".");
+    const ip = parts[0] || "0";
+    const fp = ((parts[1] || "") + "00000000").slice(0, 8);
+    return BigInt(ip + fp);
+  };
+  const navps = (nav, unitsScaled) => {
+    if (unitsScaled <= BigInt(0)) return null;
+    const neg = nav < BigInt(0);
+    const a = neg ? -nav : nav;
+    const num = a * BigInt(10) ** BigInt(8 + scale);
+    let q = num / unitsScaled;
+    const r = num % unitsScaled;
+    const twice = r * BigInt(2);
+    if (twice > unitsScaled) q = q + BigInt(1);
+    else if (twice === unitsScaled) {
+      if (mode === "HALF_UP" || q % BigInt(2) === BigInt(1)) q = q + BigInt(1);
+    }
+    const base = BigInt(10) ** BigInt(scale);
+    const ip = q / base;
+    const fp = (q % base).toString().padStart(scale, "0");
+    return (neg ? "-" : "") + group(ip) + "." + fp;
+  };
+
+  const gav = toInt(v.securities) + toInt(v.deposits) + toInt(v.cash) + toInt(v.receivables);
+  const liab = toInt(v.payables) + toInt(v.fees);
+  const nav = gav - liab;
+  const result = navps(nav, parseUnits(v.units));
+
+  const fields = [
+    ["securities", "Securities market value (VND)"],
+    ["deposits", "Term deposits incl. accrued interest (VND)"],
+    ["cash", "Settled cash (VND)"],
+    ["receivables", "Receivables: sales, dividends, coupons, subscriptions (VND)"],
+    ["payables", "Payables: purchases, redemptions (VND)"],
+    ["fees", "Accrued fees (VND)"],
+    ["units", "Outstanding units"],
+  ];
+  const box = { border: "1px solid rgba(127,127,127,.25)", borderRadius: 8, padding: 10, minWidth: 0 };
+  const input = { width: "100%", padding: "6px 8px", borderRadius: 6, border: "1px solid rgba(127,127,127,.35)", background: "transparent", color: "inherit", font: "inherit" };
+
+  return (
+    <div className="not-prose" style={{ border: "1px solid rgba(127,127,127,.25)", borderRadius: 12, padding: 16, display: "grid", gap: 12 }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+        {fields.map(([k, label]) => (
+          <label key={k} style={{ display: "grid", gap: 4, fontSize: 13, minWidth: 0 }}>
+            {label}
+            <input style={input} inputMode="decimal" value={v[k]} onChange={(e) => setV({ ...v, [k]: e.target.value })} />
+          </label>
+        ))}
+        <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+          NAVPS decimals
+          <select style={input} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+            <option value={2}>2</option>
+            <option value={4}>4</option>
+          </select>
+        </label>
+        <label style={{ display: "grid", gap: 4, fontSize: 13 }}>
+          Rounding mode
+          <select style={input} value={mode} onChange={(e) => setMode(e.target.value)}>
+            <option value="HALF_UP">HALF_UP</option>
+            <option value="HALF_EVEN">HALF_EVEN</option>
+          </select>
+        </label>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>GAV (VND)</div><div style={{ fontWeight: 600 }}>{group(gav)}</div></div>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>Total liabilities (VND)</div><div style={{ fontWeight: 600 }}>{group(liab)}</div></div>
+        <div style={box}><div style={{ fontSize: 12, opacity: 0.7 }}>NAV (VND)</div><div style={{ fontWeight: 600 }}>{group(nav)}</div></div>
+        <div style={{ ...box, borderColor: "#3b82f6" }}><div style={{ fontSize: 12, opacity: 0.7 }}>NAVPS (VND)</div><div style={{ fontWeight: 600 }}>{result === null ? "Units must be above 0" : result}</div></div>
+      </div>
+    </div>
+  );
+};

@@ -40,7 +40,8 @@
                   "en/guide/onboarding",
                   "en/guide/portfolio-and-rebalance",
                   "en/guide/ingestion",
-                  "en/guide/daily-shadow-nav"
+                  "en/guide/daily-shadow-nav",
+                  "en/guide/custodian-reconciliation"
                 ]
               },
               {
@@ -94,7 +95,8 @@
                   "vi/guide/onboarding",
                   "vi/guide/portfolio-and-rebalance",
                   "vi/guide/ingestion",
-                  "vi/guide/daily-shadow-nav"
+                  "vi/guide/daily-shadow-nav",
+                  "vi/guide/custodian-reconciliation"
                 ]
               },
               {

@@ -1,0 +1,135 @@
+---
+title: "Run X-Invest locally with Docker Compose"
+description: "Install the toolchain, start the X-Invest stack with make up, sign in with the seeded demo accounts, reset the database and regenerate sqlc and OpenAPI code."
+sidebarTitle: "Local setup"
+icon: "laptop"
+keywords: ["local setup", "docker compose", "make", "seed", "sqlc", "openapi", "demo accounts"]
+---
+
+You can run the whole X-Invest stack (PostgreSQL, the seed job, the Go API and the nginx-served frontend) on your machine with two `make` commands. This page lists the tools you need, explains what each container does, and shows how to reset data and regenerate code after you change SQL or the OpenAPI contract.
+
+## Prerequisites
+
+| Tool | Version | Used for |
+| --- | --- | --- |
+| Go | 1.26 (from `backend/go.mod` and the backend Dockerfile) | Building and testing the backend outside Docker |
+| Node.js and npm | 22 (from the frontend Dockerfile) | Frontend dev server, lint, unit tests, Playwright |
+| Docker with Docker Compose | Recent version with `--wait` support | Running the stack |
+| `sqlc` | v1.27 or later | `make sqlc` |
+| `golangci-lint` | v2 | `make lint` |
+
+<Note>
+The README still says Go 1.23 or later, but `go.mod` declares `go 1.26.0`. Use 1.26.
+</Note>
+
+## Start the stack
+
+<Steps>
+  <Step title="Create your .env file">
+    ```bash
+    make env
+    ```
+    This copies `.env.example` to `.env` if `.env` does not exist yet. The Makefile loads `.env` and exports its variables to every target, so `make migrate-up`, `make seed` and the integration tests use the same database settings as Docker Compose.
+  </Step>
+  <Step title="Build and start every container">
+    ```bash
+    make up
+    ```
+    This runs `docker compose up -d --build --wait`, which builds the images and waits until the API passes its health check.
+  </Step>
+  <Step title="Open the app">
+    Go to `http://localhost` and sign in with one of the demo accounts below.
+  </Step>
+</Steps>
+
+### What runs
+
+| Service | Image or build | Port on your machine | What it does |
+| --- | --- | --- | --- |
+| `postgres` | `postgres:16-alpine` | `127.0.0.1:5432` | Database `xinvest` |
+| `seed` | `backend/` image, `seed` binary | none | Applies migrations, loads demo data, then exits |
+| `api` | `backend/` image, `server` binary | none (listens on `:8080` inside the network) | HTTP API under `/api/v1` |
+| `web` | `frontend/` image (nginx) | `80` | Serves the frontend and proxies `/api/v1/` to `api:8080` |
+
+The API starts only after `seed` has finished successfully, and `web` starts only after the API is healthy.
+
+## Demo accounts
+
+The seed job creates four accounts, one per role:
+
+| Email | Role |
+| --- | --- |
+| `pm@xinvest.local` | `PORTFOLIO_MANAGER` |
+| `ops@xinvest.local` | `FUND_OPERATIONS` |
+| `checker@xinvest.local` | `COMPLIANCE_CHECKER` |
+| `admin@xinvest.local` | `ADMIN` |
+
+The local password is in the repository `README.md`. TOTP is disabled for these accounts by default. See [Roles and approvals](/en/get-started/roles-and-approvals) for what each role can do.
+
+## Choose the demo dataset
+
+`XINVEST_SEED_MODE` controls what the seed job loads:
+
+| Value | Data |
+| --- | --- |
+| `realistic` (default) | A 2026 year-to-date history for the four funds `XIEQF`, `XIBAL`, `XIVN30` and `XIBOND` |
+| `fixture` | The deterministic 5-day baseline used by tests: `XVN-BAL`, `XVN30-ETF` and `XVN-DEMO-CUTOVER` |
+| `none` | Migrations only, no data |
+
+To start with the test baseline instead of the realistic dataset:
+
+```bash
+make reset-db
+XINVEST_SEED_MODE=fixture make up
+```
+
+## Reset and reseed
+
+| Command | Effect |
+| --- | --- |
+| `make down` | Stops the containers and keeps the database volume |
+| `make reset-db` | Stops the containers and deletes the volumes (`docker compose down -v`) |
+| `make up-db` | Starts only PostgreSQL |
+| `make migrate-up` / `make migrate-down` | Runs `backend/cmd/migrate` against `XINVEST_DB_DSN` |
+| `make seed` | Runs the seed in the default mode from your shell |
+| `make seed-fixture` | Runs the seed with `XINVEST_SEED_MODE=fixture` |
+
+To start over with clean data, run `make reset-db` followed by `make up`.
+
+## Work on one side without Docker
+
+To iterate on the backend or frontend without rebuilding images:
+
+<Tabs>
+  <Tab title="Backend">
+    ```bash
+    make up-db
+    make migrate-up
+    make seed
+    cd backend && go run ./cmd/server
+    ```
+    Run these from the repository root after `make env`. The Makefile exports `.env`, but `go run` does not, so export the variables in your shell (for example `set -a; . ./.env; set +a`) before the last line. The server listens on `SERVER_ADDR` (default `:8080`).
+  </Tab>
+  <Tab title="Frontend">
+    ```bash
+    cd frontend
+    npm install
+    npm run dev
+    ```
+    The Vite dev server proxies `/api/v1` to `http://localhost:8080`, so start the backend first.
+  </Tab>
+</Tabs>
+
+## Regenerate code
+
+| When you change | Run | Output |
+| --- | --- | --- |
+| SQL in `backend/db/queries` or a migration | `make sqlc` | Go code in `backend/internal/dbgen` |
+| `backend/api/openapi.yaml` | `make openapi` | TypeScript types in `frontend/src/api/schema.d.ts` |
+
+Commit the generated files together with the change that produced them.
+
+## Next steps
+
+- [Testing](/en/engineering/testing): lint, unit, integration and end-to-end suites.
+- [Architecture](/en/engineering/architecture): how the backend packages fit together.

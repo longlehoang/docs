@@ -54,7 +54,12 @@
             "groups": [
               {
                 "group": "Developer guide",
-                "pages": []
+                "pages": [
+                  "en/engineering/architecture",
+                  "en/engineering/local-setup",
+                  "en/engineering/testing",
+                  "en/engineering/deployment"
+                ]
               }
             ]
           }
@@ -94,7 +99,12 @@
             "groups": [
               {
                 "group": "Hướng dẫn cho lập trình viên",
-                "pages": []
+                "pages": [
+                  "vi/engineering/architecture",
+                  "vi/engineering/local-setup",
+                  "vi/engineering/testing",
+                  "vi/engineering/deployment"
+                ]
               }
             ]
           }

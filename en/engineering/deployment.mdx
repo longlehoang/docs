@@ -1,0 +1,105 @@
+---
+title: "Deploy X-Invest to a UAT host"
+description: "Deploy X-Invest for UAT with the Docker Compose override: required secrets, the startup checks that refuse unsafe settings, TLS through Caddy and the images."
+sidebarTitle: "Deployment"
+icon: "rocket"
+keywords: ["deployment", "uat", "docker compose", "caddy", "tls", "TOTP_ENC_KEY", "XINVEST_SEED_PASSWORD", "COOKIE_SECURE"]
+---
+
+X-Invest is deployed for UAT as the same four containers you run locally, plus a Caddy reverse proxy that terminates TLS. A second Compose file, `docker-compose.uat.yml`, layers on top of `docker-compose.yml` and removes every public default secret. This page explains what that override changes, which environment variables you must set, and the checks that stop the stack from starting with unsafe settings.
+
+<Warning>
+A UAT host is reachable from the internet. Never reuse the local demo password or the development `TOTP_ENC_KEY` there. The startup checks below refuse both, but only when `COOKIE_SECURE=true`.
+</Warning>
+
+## Start the UAT stack
+
+On the host, with the repository checked out and a `.env` file next to the Compose files:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.uat.yml up -d --build
+```
+
+Use `.env.uat.example` as the template for `.env`. It lists the variable names and how to generate each secret.
+
+## What the override changes
+
+| Service | Local (`docker-compose.yml`) | UAT (with `docker-compose.uat.yml`) |
+| --- | --- | --- |
+| `postgres` | Password defaults to a public value | `POSTGRES_PASSWORD` is required; data in the named volume `pgdata`; `restart: unless-stopped`; still bound to `127.0.0.1:5432` only |
+| `seed` | Development TOTP key and empty seed password allowed | `TOTP_ENC_KEY` and `XINVEST_SEED_PASSWORD` are required; `COOKIE_SECURE` is forced to `true` |
+| `api` | Development TOTP key allowed | `TOTP_ENC_KEY` is required; `COOKIE_SECURE` is forced to `true` |
+| `web` | Publishes port 80 | Publishes no port; only Caddy reaches it |
+| `caddy` | Not present | `caddy:2.8-alpine` on ports 80 and 443, serving the host name in `UAT_DOMAIN` |
+
+PostgreSQL is never published on a public interface. To inspect the database, connect from the host itself.
+
+## Environment variables
+
+| Variable | Required for UAT | Purpose |
+| --- | --- | --- |
+| `POSTGRES_PASSWORD` | Yes | Database password. The Compose files build `XINVEST_DB_DSN` for the containers from it. |
+| `TOTP_ENC_KEY` | Yes | 32-byte hex key that encrypts users' TOTP secrets. Generate with `openssl rand -hex 32`. |
+| `XINVEST_SEED_PASSWORD` | Yes, unless `XINVEST_SEED_MODE=none` | Password the seed job sets on the demo accounts it creates. |
+| `COOKIE_SECURE` | Set to `true` by the override | Marks session cookies `Secure` and turns on the startup checks below. |
+| `UAT_DOMAIN` | Yes | Host name Caddy serves and requests a TLS certificate for. |
+| `MARKET_DATA_MODE` | Optional | `mock` (built-in demo data) or `live` (public market data API). |
+| `ALLOW_MOCK_DATA` | Only with `MARKET_DATA_MODE=mock` | Must be `true` to allow mock prices when `COOKIE_SECURE=true`. |
+| `XINVEST_SEED_MODE` | Optional | `realistic` (default), `fixture` or `none`. |
+| `TRUSTED_PROXIES` | Optional | Comma-separated networks whose `X-Real-IP` and `X-Forwarded-For` headers are trusted when the API reads the client IP for login rate limiting. |
+| `SERVER_ADDR` | Optional | Address the API listens on inside its container (default `:8080`). |
+
+### Secret handling
+
+- **Changing `TOTP_ENC_KEY`** makes every existing TOTP enrolment unreadable. After a key change, reset TOTP for the affected users.
+- **`XINVEST_SEED_PASSWORD`** is applied only to accounts the seed creates. The seed never changes the password of an account that already exists, so changing the variable later has no effect on existing users.
+
+## Startup checks
+
+The stack refuses to start when a setting is unsafe. Each check and the message you see:
+
+| Where | Condition | Result |
+| --- | --- | --- |
+| Docker Compose | `POSTGRES_PASSWORD`, `TOTP_ENC_KEY` or `XINVEST_SEED_PASSWORD` is not set | Compose stops with `set ... in .env` before any container starts |
+| `seed` | `COOKIE_SECURE=true`, seed mode is not `none`, and `XINVEST_SEED_PASSWORD` is empty or equal to the public demo password | `COOKIE_SECURE=true requires a non-default XINVEST_SEED_PASSWORD (or XINVEST_SEED_MODE=none)` |
+| `seed` | `XINVEST_SEED_MODE` is not `realistic`, `fixture` or `none` | `unsupported XINVEST_SEED_MODE` |
+| `api` | `COOKIE_SECURE=true` and `TOTP_ENC_KEY` equals the public development key | `TOTP_ENC_KEY is the public development key; generate one with openssl rand -hex 32 for this deployment` |
+| `api` | `MARKET_DATA_MODE=mock`, `COOKIE_SECURE=true` and `ALLOW_MOCK_DATA` is not `true` | `MARKET_DATA_MODE=mock is forbidden when COOKIE_SECURE=true unless ALLOW_MOCK_DATA=true` |
+| `api` | `MARKET_DATA_MODE` is neither `mock` nor `live` | `unsupported MARKET_DATA_MODE` |
+| `api` | `XINVEST_DB_DSN` is empty | `XINVEST_DB_DSN is required` |
+
+Because `api` waits for `seed` to finish successfully, a failed seed check also keeps the API down. Read the failing container's log with `docker compose logs seed` or `docker compose logs api`.
+
+## Request routing and TLS
+
+Caddy (`infra/caddy/Caddyfile`) obtains and renews the TLS certificate for `UAT_DOMAIN` and routes requests:
+
+| Path | Goes to |
+| --- | --- |
+| `/api/v1/*` | `api:8080`, with the caller's address in `X-Real-IP` |
+| `/healthz` | `api:8080/api/v1/healthz` |
+| Everything else | `web:80` |
+
+Caddy also limits request bodies to 10 MB and sets security headers on every response: `Strict-Transport-Security`, a `Content-Security-Policy` that only allows the site's own origin, `X-Frame-Options DENY`, `X-Content-Type-Options nosniff` and `Referrer-Policy strict-origin-when-cross-origin`. It removes the `Server` header.
+
+Locally, nginx (`infra/nginx/default.conf`) does the same routing without TLS.
+
+## Images
+
+| Image | Build | Runtime |
+| --- | --- | --- |
+| Backend (`backend/Dockerfile`) | `golang:1.26-alpine` builds static `server`, `seed` and `migrate` binaries | `alpine:3.20` with CA certificates and time zone data, running as non-root user `10001` |
+| Frontend (`frontend/Dockerfile`) | `node:22-alpine` runs `npm ci` and `npm run build` | `nginx:1.27-alpine` serving the built `dist/` folder |
+
+The `api` container's health check runs `/usr/local/bin/server -healthcheck`, which calls `/api/v1/healthz` locally.
+
+## Data and upgrades
+
+- Database data lives in the `pgdata` volume, and Caddy certificates in `caddy_data`. `docker compose down` keeps them. `docker compose down -v` deletes them.
+- Migrations run automatically: the `seed` container applies all pending migrations before it loads data, and every deploy runs `seed` again before the API starts. Seeding is idempotent, so a redeploy does not duplicate demo data.
+- To deploy a new version, update the checkout and run the `up` command again with `--build`.
+
+## Related pages
+
+- [Local setup](/en/engineering/local-setup)
+- [Architecture](/en/engineering/architecture)

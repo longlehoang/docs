@@ -1,0 +1,113 @@
+---
+title: "Kiểm thử X-Invest: lint, unit, integration và E2E"
+description: "make lint, test, integration và e2e của X-Invest kiểm tra những gì, ngưỡng độ phủ 85 phần trăm, cách chạy một test riêng và nơi chứa dữ liệu mẫu 5 ngày."
+sidebarTitle: "Kiểm thử"
+icon: "flask-conical"
+keywords: ["kiểm thử", "golangci-lint", "go test", "độ phủ", "vitest", "playwright", "integration", "dữ liệu mẫu"]
+---
+
+X-Invest có bốn tầng kiểm thử, mỗi tầng ứng với một target `make`: kiểm tra tĩnh, unit test nhanh có ngưỡng độ phủ, bộ integration test chạy trên PostgreSQL, và Playwright end-to-end chạy trên toàn bộ container Docker. Trang này giải thích mỗi tầng bao phủ gì, cần gì để chạy, và cách chạy một test riêng khi bạn đang làm việc.
+
+## Tổng quan
+
+| Target | Cần có | Bao phủ |
+| --- | --- | --- |
+| `make lint` | `golangci-lint` v2, Node.js | Phân tích tĩnh Go với lệnh cấm float, ESLint, kiểm tra kiểu TypeScript |
+| `make test` | Go, Node.js | Unit test Go có race detector và ngưỡng độ phủ, test frontend bằng Vitest |
+| `make integration` | PostgreSQL đang chạy | Toàn bộ vòng đời 5 ngày trên cơ sở dữ liệu thật, trigger và ràng buộc |
+| `make e2e` | Docker, trình duyệt của Playwright | Vòng đời 5 ngày qua trình duyệt trên toàn bộ hệ thống |
+
+## Lint
+
+```bash
+make lint
+```
+
+Lệnh này chạy `golangci-lint run ./...` trong `backend/`, rồi `npm run lint` (ESLint) và `npx tsc --noEmit` trong `frontend/`.
+
+Cấu hình Go (`backend/.golangci.yml`) bật `errcheck`, `govet`, `ineffassign`, `staticcheck`, `unused` và `forbidigo`. `forbidigo` chặn kiểu và hàm số thực dấu phẩy động trong code tính tiền. Xem mục "Tiền và làm tròn" trong [Kiến trúc](/vi/engineering/architecture) để biết danh sách và các đường dẫn được miễn.
+
+## Unit test và ngưỡng độ phủ
+
+```bash
+make test
+```
+
+Nửa backend chạy `go test -race` có ghi độ phủ trên bảy package lõi:
+
+- `internal/platform/money`
+- `internal/governance`
+- `internal/referencedata`
+- `internal/ingestion`
+- `internal/ibor`
+- `internal/frontoffice`
+- `internal/backoffice`
+
+Sau đó lệnh bỏ các dòng thuộc `_test.go` và `handler.go` khỏi profile (ghi ra `coverage_core.out`) và báo lỗi nếu tổng độ phủ dưới **85.0%**. Vì vậy HTTP handler nằm ngoài ngưỡng, còn logic nghiệp vụ nằm trong ngưỡng.
+
+Nửa frontend chạy `npm test`, tức `vitest run` trên `src/**/*.test.{ts,tsx}`.
+
+### Chạy một unit test
+
+```bash
+cd backend && go test -run TestOnboardingTDsCAsFlowsPipelineReconLocksAndReports ./internal/backoffice/
+cd frontend && npx vitest run src/lib/format.test.ts
+```
+
+## Bộ integration test
+
+```bash
+make up-db && make migrate-up && make integration
+```
+
+`make integration` chạy `go test -v -tags=integration ./test/...` trong `backend/`. Các file trong `backend/test` có build tag `integration`, nên `go test ./...` thông thường sẽ bỏ qua chúng.
+
+Mỗi test kết nối bằng `XINVEST_DB_DSN` (nếu không có thì dùng DSN mặc định cục bộ), tạo một cơ sở dữ liệu tạm tên `xinvest_int_<ngẫu nhiên>`, áp dụng mọi migration vào đó, và xóa nó bằng `DROP DATABASE ... WITH (FORCE)` khi xong. Cơ sở dữ liệu `xinvest` chính của bạn không bị đụng tới, nhưng user cơ sở dữ liệu phải có quyền tạo database.
+
+| Test | Kiểm tra gì |
+| --- | --- |
+| `TestFullFiveDayLifecycleAndDBConstraints` | Nạp bộ nền fixture và chạy kịch bản 5 ngày qua HTTP API, gồm các giá trị VND và NAVPS cùng trigger và ràng buộc của cơ sở dữ liệu |
+| `TestRealisticYTDSeedAndDMR` | Nạp bộ dữ liệu thực tế từ đầu năm, kiểm tra có ít nhất 220 ngày giao dịch và đủ bốn quỹ, kiểm tra chạy lần hai không tạo trùng, và kiểm tra bảng tổng hợp DMR hiển thị bốn quỹ ở ngày gần nhất |
+
+Chạy một test trong số đó:
+
+```bash
+cd backend && go test -v -tags=integration -run TestRealisticYTDSeedAndDMR ./test/...
+```
+
+## Test end-to-end
+
+```bash
+make e2e
+```
+
+Target này:
+
+1. Chạy `make reset-db`, xóa volume cơ sở dữ liệu.
+2. Khởi động toàn bộ hệ thống với `XINVEST_SEED_MODE=fixture`, nên cơ sở dữ liệu chỉ chứa bộ nền 5 ngày cố định.
+3. Chạy `npx playwright test` trong `frontend/`.
+
+<Warning>
+`make e2e` xóa sạch cơ sở dữ liệu cục bộ của bạn. Sau đó chạy `make reset-db && make up` để có lại bộ dữ liệu thực tế.
+</Warning>
+
+Bộ test gồm một spec, `frontend/e2e/five-day-lifecycle.spec.ts`. Spec này đi qua vòng đời 5 ngày trên trình duyệt: onboarding chuyển đổi, một lần chặn theo Thông tư 98, chênh lệch đối chiếu với ngân hàng lưu ký, thanh toán phí và báo cáo. Playwright dùng `http://localhost` làm base URL, một worker, timeout 120 giây cho mỗi test, và giữ trace khi test lỗi.
+
+Nếu Playwright chưa có trình duyệt, cài một lần bằng `npx playwright install` trong `frontend/`.
+
+## Dữ liệu mẫu
+
+Bộ dữ liệu cố định nằm trong `backend/samples`, mỗi ngày một thư mục:
+
+| Thư mục | Ngày nghiệp vụ |
+| --- | --- |
+| `day0_onboarding/` | Số dư đầu kỳ của ba quỹ fixture |
+| `day1_thu/` | 2026-10-22 |
+| `day2_fri/` | 2026-10-23 |
+| `day3_mon/` | 2026-10-26 |
+| `day4_tue/` | 2026-10-27 |
+| `day5_wed/` | 2026-10-28 |
+
+Các file ở dạng CSV và Excel (`.xlsx`), gồm giao dịch, dòng tiền quỹ, giá, sự kiện doanh nghiệp, hóa đơn phí và sao kê lưu ký. Ngày 5 có một sao kê lưu ký cố ý chứa chênh lệch và một bản đã sửa. `backend/samples/embed.go` nhúng chúng vào binary Go, nên test Go và nguồn dữ liệu thị trường mock đọc được mà không cần đường dẫn file, còn spec Playwright tải chúng lên từ ổ đĩa.
+
+Các quỹ fixture dùng mã `XVN-*`: `XVN-BAL` (quỹ mở), `XVN30-ETF` (ETF) và `XVN-DEMO-CUTOVER` (quỹ mở được chuyển vào bằng số dư đầu kỳ). Các quỹ demo thực tế (`XIEQF`, `XIBAL`, `XIVN30`, `XIBOND`) không dùng trong test 5 ngày. Xem [Danh sách quỹ](/vi/reference/funds) và [Kịch bản mẫu 5 ngày](/vi/guide/five-day-scenario).

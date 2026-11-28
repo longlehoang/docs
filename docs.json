@@ -62,7 +62,8 @@
               {
                 "group": "Lookup tables",
                 "pages": [
-                  "en/reference/glossary"
+                  "en/reference/glossary",
+                  "en/reference/alert-codes"
                 ]
               }
             ]
@@ -125,7 +126,8 @@
               {
                 "group": "Bảng tra cứu",
                 "pages": [
-                  "vi/reference/glossary"
+                  "vi/reference/glossary",
+                  "vi/reference/alert-codes"
                 ]
               }
             ]

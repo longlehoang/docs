@@ -1,0 +1,189 @@
+---
+title: "Set up funds, fees, securities and opening balances"
+description: "Use the Fund Setup & Securities screen to create funds, add fee schedules and securities, load benchmarks, and approve a fund's Day-0 opening balances."
+sidebarTitle: "Fund setup"
+keywords: ["onboarding", "cut-over", "IPO seed", "fund master", "fee schedule", "security master", "issuer", "related-party group", "benchmark", "custodian parser profile"]
+icon: "building-2"
+---
+
+The **Fund Setup & Securities** screen (address `/onboarding`) holds the reference data every other X-Invest screen depends on: the fund itself, its fee schedules, the securities it can hold, issuers and their groups, benchmarks, and custodian statement formats. It is also where a fund gets its Day-0 starting point, the first [locked](/en/reference/glossary) valuation day that all later days build on. A fund cannot open any valuation day until its onboarding is approved.
+
+## Who uses this screen
+
+| Role | What they can do here |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Create funds, fee schedules, securities, issuers and groups. Upload benchmark files. Submit the Day-0 cut-over file or IPO seed. |
+| `COMPLIANCE_CHECKER` | Approve or reject onboarding requests, fee schedules and custodian parser profiles. |
+| `PORTFOLIO_MANAGER` | View only. |
+| `ADMIN` | No access. |
+
+Every approval follows the [four-eyes rule](/en/get-started/roles-and-approvals): the checker who approves an item must be a different person from the one who created it. If the same account tries both, X-Invest refuses with `FOUR_EYES_VIOLATION`.
+
+## Screen layout
+
+The card at the top is titled **Fund Onboarding & Reference Master**. Under the title it shows the selected fund's code, name, type, NAVPS scale, rounding mode and accrual roll policy. Four buttons switch between tabs:
+
+| Tab | Contents |
+| :--- | :--- |
+| **Onboarding & Cut-Over** | **Onboarding Status**, the Day-0 figures, **Cut-Over Opening Balances CSV** and **IPO Cash & Units Seed**. |
+| **Funds & Fee Schedules** | **Configured Funds**, **Create New Fund** and **Fee Schedules** for the selected fund. |
+| **Securities & Issuers** | **Securities Master**, **Issuers** and **Related-Party Groups**. |
+| **Benchmarks & Profiles** | **Benchmarks & Constituent Weights** and **Custodian Parser Profiles**. |
+
+The fund that the tabs act on is the one selected in the **Fund** picker in the top bar.
+
+## Onboarding & Cut-Over tab
+
+**Onboarding Status** shows a badge with one of these values:
+
+| Status | Meaning |
+| :--- | :--- |
+| `NOT_ONBOARDED` | No onboarding request has been submitted for this fund. |
+| `PENDING` | Fund operations submitted a cut-over file or IPO seed. It waits for a checker. |
+| `APPROVED` | The checker approved it. X-Invest created the Day-0 snapshot and locked it. |
+
+Below the badge, four figures appear: **Onboarding Mode / As-Of Date**, **Opening NAV (VND)**, **Opening Units** and **Opening NAVPS (VND)**. They fill in once the request is approved.
+
+There are two ways to give a fund its starting point. Use the one that fits your situation.
+
+<Tabs>
+  <Tab title="Existing fund: cut-over file">
+    Use this when the fund already exists and you are moving it into X-Invest. The file carries the custodian's balances on the cut-over date: cash, equity, bond and term deposit positions, receivables and payables, outstanding units and a `SUMMARY` row with the custodian's official figures.
+
+    <Steps>
+      <Step title="Select the fund">
+        In the top bar, pick the fund under **Fund**. It must not be onboarded yet.
+      </Step>
+      <Step title="Upload the file">
+        On **Cut-Over Opening Balances CSV**, choose the `.csv` file under **Cut-Over CSV File** and click **Import Cut-Over**. X-Invest checks the file before it accepts it (see the checks below).
+      </Step>
+      <Step title="Ask a checker to approve">
+        The status changes to `PENDING`. A `COMPLIANCE_CHECKER` who did not upload the file opens the same tab and clicks **Approve Onboarding**, or types a reason in **Rejection reason** and clicks **Reject Onboarding**.
+      </Step>
+      <Step title="Check the Day-0 figures">
+        After approval the status is `APPROVED` and **Opening NAV (VND)**, **Opening Units** and **Opening NAVPS (VND)** show the locked Day-0 values. Compare them with the custodian's cut-over statement.
+      </Step>
+    </Steps>
+
+    The column layout of the file is described in [Import file formats](/en/reference/import-files).
+  </Tab>
+  <Tab title="New fund: IPO seed">
+    Use this for a brand-new fund that starts with cash only, after its initial public offering.
+
+    <Steps>
+      <Step title="Select the fund">
+        In the top bar, pick the fund under **Fund**.
+      </Step>
+      <Step title="Enter the seed values">
+        On **IPO Cash & Units Seed**, fill in **As-Of Date**, **Initial Cash (VND)**, **Initial Units** and **Par NAVPS (VND)**. The cash must equal units multiplied by par NAVPS, or X-Invest returns `SEED_MISMATCH`.
+      </Step>
+      <Step title="Submit">
+        Click **Submit IPO Seed**. The status changes to `PENDING`.
+      </Step>
+      <Step title="Ask a checker to approve">
+        A different `COMPLIANCE_CHECKER` clicks **Approve Onboarding** or **Reject Onboarding**, as above.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+### Checks on the cut-over file
+
+X-Invest refuses a cut-over file that does not tie out. The most common reasons:
+
+| Error code | What it means |
+| :--- | :--- |
+| `MISSING_SUMMARY_ROW` | The file has no `SUMMARY` row or no `as_of_date`. |
+| `INCONSISTENT_AS_OF_DATE` | Rows carry different `as_of_date` values. |
+| `FUND_CODE_MISMATCH` | A row's `fund_code` is not the selected fund. |
+| `GAV_TIE_OUT_FAILED` | The asset rows do not add up to the `SUMMARY` gross asset value. |
+| `LIABILITIES_TIE_OUT_FAILED` | The liability rows do not add up to the `SUMMARY` liabilities. |
+| `SUMMARY_PARITY_ERROR` | `SUMMARY` gross asset value minus liabilities does not equal the custodian's official NAV. |
+| `NAVPS_TIE_OUT_FAILED` | NAV divided by units does not equal the `SUMMARY` NAVPS. |
+| `UNKNOWN_RECORD_TYPE` | A row uses a record type X-Invest does not support. |
+| `ONBOARDING_ALREADY_EXISTS` | The fund already has a `PENDING` or `APPROVED` request. |
+| `FUND_ALREADY_ONBOARDED` | The fund already has a locked Day-0 baseline. |
+
+## Funds & Fee Schedules tab
+
+**Configured Funds** lists every fund with these columns: **Code**, **Name**, **Type**, **NAVPS Scale**, **Rounding**, **Roll Policy**, **Min Cash Buffer** and **Recon Tol (VND / bps)**.
+
+### Create a fund
+
+<Steps>
+  <Step title="Open the form">
+    Sign in as `FUND_OPERATIONS`. The **Create New Fund** form appears on this tab.
+  </Step>
+  <Step title="Fill in the fund">
+    Enter **Code** and **Name**, choose **Type** (`OEF` or `ETF`), the **Custodian Issuer** (the custodian bank) and, optionally, a **Benchmark**.
+  </Step>
+  <Step title="Set the policies">
+    Under **Scale / Rounding / Roll**, set the NAVPS decimal places, the rounding mode (`HALF_UP` or `HALF_EVEN`) and the accrual roll policy (`FRIDAY_INCLUSIVE` or `MONDAY_INCLUSIVE`). Enter **Min Cash Buffer (VND)**, the cash the fund always keeps aside.
+  </Step>
+  <Step title="Save">
+    Click **Create Fund**. The fund appears in **Configured Funds**. Its onboarding status is `NOT_ONBOARDED` until you complete the steps on the **Onboarding & Cut-Over** tab.
+  </Step>
+</Steps>
+
+<Warning>
+Code, fund type, NAVPS scale, rounding mode and roll policy cannot change after the fund is onboarded. X-Invest refuses such edits with `FUND_POLICY_IMMUTABLE`. Agree these values with the custodian before you onboard.
+</Warning>
+
+What the policies mean:
+
+- **NAVPS scale**: how many decimals the NAV per unit keeps, 2 or 4.
+- **Rounding**: `HALF_UP` rounds a 5 away from zero. `HALF_EVEN` (banker's rounding) rounds a 5 to the nearest even digit. Pick the one your custodian uses so the numbers match to the last đồng.
+- **Roll policy**: how fees and interest for weekends and holidays are booked. `FRIDAY_INCLUSIVE` books them on the last business day before the break (Friday accrues Friday, Saturday and Sunday). `MONDAY_INCLUSIVE` books them on the first business day after it.
+
+### Add a fee schedule
+
+Fee schedules tell X-Invest how much fee to [accrue](/en/reference/glossary) every day.
+
+<Steps>
+  <Step title="Fill in the fee">
+    On **Fee Schedules**, as `FUND_OPERATIONS`, pick **Fee Type** (`MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT` or `OTHER`) and **Calc Base**: `PREVIOUS_NAV` (yesterday's NAV) or `CURRENT_GAV` (today's gross asset value).
+  </Step>
+  <Step title="Enter the rate">
+    For a tiered percentage fee, enter **Tier Min (VND)**, **Tier Max (VND)** (leave empty for no upper limit) and **Rate (bps)** per year. For a fixed monthly fee, enter **Flat Monthly (VND, opt)** instead. Set **Effective From**.
+  </Step>
+  <Step title="Stage it">
+    Click **Add Fee Schedule**. The row appears with status `PENDING`.
+  </Step>
+  <Step title="Approve it">
+    A different `COMPLIANCE_CHECKER` clicks **Approve** or **Reject** on the row.
+  </Step>
+</Steps>
+
+A new tier that overlaps an existing active or pending tier for the same dates is refused with `FEE_SCHEDULE_OVERLAP`.
+
+## Securities & Issuers tab
+
+**Securities Master** lists every instrument with **Ticker**, **Asset Class**, **Exchange**, **Lot Size**, **Price Limit (%)**, **Listing Date**, **30D Avg Vol** and **Active**.
+
+- **Lot Size** is the board lot: orders must be a multiple of it.
+- **Price Limit (%)** is the daily price band. A limit order's price must stay within the previous close plus or minus this percentage.
+
+To add a security, use the form as `FUND_OPERATIONS`: enter **Ticker**, choose **Asset Class** (`EQUITY`, `BOND` or `TERM_DEPOSIT`), **Exchange** (`HOSE`, `HNX`, `UPCOM` or `OTC`), **Issuer**, **Lot Size**, and optionally **Listing Date (opt)** and **30D Avg Vol (opt)**, then click **Create Security**.
+
+**Issuers** lists **Code**, **Name** and **Circulating Shares**. Circulating shares feed the Circular 98 limit on how much of one issuer's shares a fund may own. Add an issuer with **Code**, **Name** and **Group**, then click **Add Issuer**.
+
+**Related-Party Groups** lists **Group Code** and **Name**. A group links issuers that belong together, so the compliance engine can apply the group limit. Add one with **Group Code** and **Group Name**, then click **Add Group**.
+
+<Note>
+Some fields lock once a fund holds the security or issuer. Changing the issuer of a held security returns `HELD_SECURITY_IMMUTABLE`. Changing the group or circulating shares of a held issuer returns `HELD_ISSUER_IMMUTABLE`.
+</Note>
+
+## Benchmarks & Profiles tab
+
+**Benchmarks & Constituent Weights** shows the selected benchmark's constituents with **Ticker** and **Target Weight (%)**, plus the effective date and the latest index value. Fund operations can load two files here:
+
+- **Upload Benchmark Weights CSV**, then **PUT Weights**: replaces the constituent weights.
+- **Upload Benchmark Index Values CSV**, then **Upload Index**: adds total-return index values.
+
+**Custodian Parser Profiles** lists the saved layouts for reading custodian statements, with **Bank**, **Format**, **Status** and **Actions**. A profile must be `APPROVED` before it can be used on the [Custodian Reconciliation](/en/guide/custodian-reconciliation) screen. A `COMPLIANCE_CHECKER` approves or rejects pending profiles here.
+
+## Related pages
+
+- [Import file formats](/en/reference/import-files) for the cut-over, benchmark and statement files.
+- [Compliance rules](/en/reference/compliance-rules) for how issuer, group and shares limits use this data.
+- [The daily cycle](/en/guide/daily-cycle) for what happens after Day 0.

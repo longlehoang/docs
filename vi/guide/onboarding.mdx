@@ -1,0 +1,189 @@
+---
+title: "Thiết lập quỹ, biểu phí, chứng khoán và số dư đầu kỳ"
+description: "Dùng màn hình Fund Setup & Securities để tạo quỹ, thêm biểu phí và chứng khoán, nạp benchmark, và phê duyệt số dư đầu kỳ Day-0 của quỹ trong X-Invest."
+sidebarTitle: "Thiết lập quỹ"
+keywords: ["khởi tạo quỹ", "cut-over", "IPO seed", "dữ liệu gốc quỹ", "biểu phí", "danh mục chứng khoán", "tổ chức phát hành", "nhóm công ty liên quan", "benchmark", "cấu hình parser sao kê"]
+icon: "building-2"
+---
+
+Màn hình **Fund Setup & Securities** (địa chỉ `/onboarding`) chứa dữ liệu tham chiếu mà mọi màn hình khác của X-Invest đều dựa vào: bản thân quỹ, biểu phí, các chứng khoán quỹ được nắm giữ, tổ chức phát hành và nhóm của họ, benchmark, và định dạng sao kê của Ngân hàng giám sát / lưu ký. Đây cũng là nơi quỹ nhận điểm khởi đầu Day-0, tức ngày định giá [đã khóa](/vi/reference/glossary) đầu tiên mà mọi ngày sau dựa vào. Quỹ chưa được duyệt khởi tạo thì không thể mở bất kỳ ngày định giá nào.
+
+## Ai dùng màn hình này
+
+| Vai trò | Được làm gì ở đây |
+| :--- | :--- |
+| `FUND_OPERATIONS` | Tạo quỹ, biểu phí, chứng khoán, tổ chức phát hành và nhóm. Tải file benchmark. Nộp file cut-over Day-0 hoặc IPO seed. |
+| `COMPLIANCE_CHECKER` | Duyệt hoặc từ chối yêu cầu khởi tạo, biểu phí và cấu hình parser sao kê. |
+| `PORTFOLIO_MANAGER` | Chỉ xem. |
+| `ADMIN` | Không có quyền truy cập. |
+
+Mọi phê duyệt tuân theo [nguyên tắc kiểm soát 4 mắt](/vi/get-started/roles-and-approvals) (four-eyes): người duyệt (Checker) phải khác người tạo (Maker). Nếu cùng một tài khoản vừa tạo vừa duyệt, X-Invest từ chối với mã `FOUR_EYES_VIOLATION`.
+
+## Bố cục màn hình
+
+Thẻ trên cùng có tiêu đề **Fund Onboarding & Reference Master**. Dưới tiêu đề là mã, tên, loại quỹ, số chữ số thập phân NAVPS, cách làm tròn và quy tắc trích trước ngày nghỉ của quỹ đang chọn. Bốn nút chuyển giữa các tab:
+
+| Tab | Nội dung |
+| :--- | :--- |
+| **Onboarding & Cut-Over** | **Onboarding Status**, số liệu Day-0, **Cut-Over Opening Balances CSV** và **IPO Cash & Units Seed**. |
+| **Funds & Fee Schedules** | **Configured Funds**, **Create New Fund** và **Fee Schedules** của quỹ đang chọn. |
+| **Securities & Issuers** | **Securities Master**, **Issuers** và **Related-Party Groups**. |
+| **Benchmarks & Profiles** | **Benchmarks & Constituent Weights** và **Custodian Parser Profiles**. |
+
+Các tab thao tác trên quỹ đang chọn ở ô **Fund** trên thanh điều khiển.
+
+## Tab Onboarding & Cut-Over
+
+**Onboarding Status** hiển thị một trong các trạng thái sau:
+
+| Trạng thái | Ý nghĩa |
+| :--- | :--- |
+| `NOT_ONBOARDED` | Chưa có yêu cầu khởi tạo nào cho quỹ này. |
+| `PENDING` | Vận hành quỹ đã nộp file cut-over hoặc IPO seed, đang chờ Checker. |
+| `APPROVED` | Checker đã duyệt. X-Invest đã tạo snapshot Day-0 và khóa nó. |
+
+Dưới trạng thái là bốn số liệu: **Onboarding Mode / As-Of Date**, **Opening NAV (VND)**, **Opening Units** và **Opening NAVPS (VND)**. Các số này hiện ra sau khi yêu cầu được duyệt.
+
+Có hai cách tạo điểm khởi đầu cho quỹ. Chọn cách phù hợp với trường hợp của bạn.
+
+<Tabs>
+  <Tab title="Quỹ đang hoạt động: file cut-over">
+    Dùng cách này khi quỹ đã tồn tại và bạn chuyển quỹ sang X-Invest. File chứa số dư của Ngân hàng lưu ký tại ngày cut-over: tiền mặt, vị thế cổ phiếu, trái phiếu, tiền gửi có kỳ hạn, các khoản phải thu và phải trả, số chứng chỉ quỹ (CCQ) đang lưu hành, và một dòng `SUMMARY` chứa số liệu chính thức của Ngân hàng lưu ký.
+
+    <Steps>
+      <Step title="Chọn quỹ">
+        Trên thanh điều khiển, chọn quỹ ở ô **Fund**. Quỹ phải chưa được khởi tạo.
+      </Step>
+      <Step title="Tải file lên">
+        Ở thẻ **Cut-Over Opening Balances CSV**, chọn file `.csv` tại **Cut-Over CSV File** rồi nhấn **Import Cut-Over**. X-Invest kiểm tra file trước khi nhận (xem các kiểm tra bên dưới).
+      </Step>
+      <Step title="Nhờ Checker duyệt">
+        Trạng thái chuyển sang `PENDING`. Một `COMPLIANCE_CHECKER` không phải người tải file mở cùng tab và nhấn **Approve Onboarding**, hoặc nhập lý do vào ô **Rejection reason** rồi nhấn **Reject Onboarding**.
+      </Step>
+      <Step title="Kiểm tra số liệu Day-0">
+        Sau khi duyệt, trạng thái là `APPROVED` và **Opening NAV (VND)**, **Opening Units**, **Opening NAVPS (VND)** hiển thị giá trị Day-0 đã khóa. Đối chiếu chúng với sao kê cut-over của Ngân hàng lưu ký.
+      </Step>
+    </Steps>
+
+    Cấu trúc cột của file được mô tả ở [Định dạng file nhập](/vi/reference/import-files).
+  </Tab>
+  <Tab title="Quỹ mới: IPO seed">
+    Dùng cách này cho quỹ mới hoàn toàn, bắt đầu chỉ với tiền mặt sau đợt phát hành lần đầu (IPO).
+
+    <Steps>
+      <Step title="Chọn quỹ">
+        Trên thanh điều khiển, chọn quỹ ở ô **Fund**.
+      </Step>
+      <Step title="Nhập giá trị khởi tạo">
+        Ở thẻ **IPO Cash & Units Seed**, điền **As-Of Date**, **Initial Cash (VND)**, **Initial Units** và **Par NAVPS (VND)**. Tiền mặt phải bằng số CCQ nhân mệnh giá NAVPS, nếu không X-Invest trả về `SEED_MISMATCH`.
+      </Step>
+      <Step title="Nộp">
+        Nhấn **Submit IPO Seed**. Trạng thái chuyển sang `PENDING`.
+      </Step>
+      <Step title="Nhờ Checker duyệt">
+        Một `COMPLIANCE_CHECKER` khác nhấn **Approve Onboarding** hoặc **Reject Onboarding** như trên.
+      </Step>
+    </Steps>
+  </Tab>
+</Tabs>
+
+### Các kiểm tra trên file cut-over
+
+X-Invest từ chối file cut-over không khớp số. Các lý do thường gặp:
+
+| Mã lỗi | Ý nghĩa |
+| :--- | :--- |
+| `MISSING_SUMMARY_ROW` | File không có dòng `SUMMARY` hoặc không có `as_of_date`. |
+| `INCONSISTENT_AS_OF_DATE` | Các dòng có `as_of_date` khác nhau. |
+| `FUND_CODE_MISMATCH` | `fund_code` của một dòng không phải quỹ đang chọn. |
+| `GAV_TIE_OUT_FAILED` | Tổng các dòng tài sản không bằng tổng giá trị tài sản (GAV) ở dòng `SUMMARY`. |
+| `LIABILITIES_TIE_OUT_FAILED` | Tổng các dòng nợ phải trả không bằng tổng nợ ở dòng `SUMMARY`. |
+| `SUMMARY_PARITY_ERROR` | GAV trừ nợ phải trả ở dòng `SUMMARY` không bằng NAV chính thức của Ngân hàng lưu ký. |
+| `NAVPS_TIE_OUT_FAILED` | NAV chia số CCQ không bằng NAVPS ở dòng `SUMMARY`. |
+| `UNKNOWN_RECORD_TYPE` | Một dòng dùng loại bản ghi X-Invest không hỗ trợ. |
+| `ONBOARDING_ALREADY_EXISTS` | Quỹ đã có yêu cầu `PENDING` hoặc `APPROVED`. |
+| `FUND_ALREADY_ONBOARDED` | Quỹ đã có Day-0 đã khóa. |
+
+## Tab Funds & Fee Schedules
+
+**Configured Funds** liệt kê mọi quỹ với các cột: **Code**, **Name**, **Type**, **NAVPS Scale**, **Rounding**, **Roll Policy**, **Min Cash Buffer** và **Recon Tol (VND / bps)**.
+
+### Tạo quỹ
+
+<Steps>
+  <Step title="Mở biểu mẫu">
+    Đăng nhập bằng `FUND_OPERATIONS`. Biểu mẫu **Create New Fund** hiện trên tab này.
+  </Step>
+  <Step title="Điền thông tin quỹ">
+    Nhập **Code** và **Name**, chọn **Type** (`OEF` hoặc `ETF`), **Custodian Issuer** (Ngân hàng lưu ký) và, nếu có, **Benchmark**.
+  </Step>
+  <Step title="Đặt các chính sách">
+    Tại **Scale / Rounding / Roll**, đặt số chữ số thập phân NAVPS, cách làm tròn (`HALF_UP` hoặc `HALF_EVEN`) và quy tắc trích trước ngày nghỉ (`FRIDAY_INCLUSIVE` hoặc `MONDAY_INCLUSIVE`). Nhập **Min Cash Buffer (VND)**, khoản tiền mặt quỹ luôn giữ lại.
+  </Step>
+  <Step title="Lưu">
+    Nhấn **Create Fund**. Quỹ hiện trong **Configured Funds**. Trạng thái khởi tạo là `NOT_ONBOARDED` cho đến khi bạn hoàn tất các bước ở tab **Onboarding & Cut-Over**.
+  </Step>
+</Steps>
+
+<Warning>
+Mã quỹ, loại quỹ, số chữ số NAVPS, cách làm tròn và quy tắc trích trước không thể thay đổi sau khi quỹ đã khởi tạo. X-Invest từ chối với mã `FUND_POLICY_IMMUTABLE`. Thống nhất các giá trị này với Ngân hàng lưu ký trước khi khởi tạo.
+</Warning>
+
+Ý nghĩa các chính sách:
+
+- **NAVPS scale**: số chữ số thập phân của giá trị tài sản ròng trên một CCQ (NAVPS), 2 hoặc 4.
+- **Rounding**: `HALF_UP` làm tròn số 5 ra xa số 0. `HALF_EVEN` (làm tròn kiểu ngân hàng) làm tròn số 5 về chữ số chẵn gần nhất. Chọn cách mà Ngân hàng lưu ký đang dùng để số liệu khớp đến từng đồng.
+- **Roll policy**: cách ghi nhận phí và lãi cho ngày nghỉ cuối tuần, ngày lễ. `FRIDAY_INCLUSIVE` ghi vào ngày làm việc cuối cùng trước kỳ nghỉ (Thứ Sáu trích cho Thứ Sáu, Thứ Bảy, Chủ Nhật). `MONDAY_INCLUSIVE` ghi vào ngày làm việc đầu tiên sau kỳ nghỉ.
+
+### Thêm biểu phí
+
+Biểu phí cho X-Invest biết mỗi ngày cần [trích trước](/vi/reference/glossary) bao nhiêu phí.
+
+<Steps>
+  <Step title="Điền loại phí">
+    Ở thẻ **Fee Schedules**, với vai trò `FUND_OPERATIONS`, chọn **Fee Type** (`MANAGEMENT`, `CUSTODY`, `SUPERVISORY`, `FUND_ADMIN`, `AUDIT` hoặc `OTHER`) và **Calc Base**: `PREVIOUS_NAV` (NAV ngày hôm trước) hoặc `CURRENT_GAV` (GAV ngày hôm nay).
+  </Step>
+  <Step title="Nhập mức phí">
+    Với phí phần trăm theo bậc, nhập **Tier Min (VND)**, **Tier Max (VND)** (để trống nếu không có trần) và **Rate (bps)** theo năm. Với phí cố định hằng tháng, nhập **Flat Monthly (VND, opt)**. Đặt **Effective From**.
+  </Step>
+  <Step title="Gửi chờ duyệt">
+    Nhấn **Add Fee Schedule**. Dòng mới có trạng thái `PENDING`.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác nhấn **Approve** hoặc **Reject** trên dòng đó.
+  </Step>
+</Steps>
+
+Bậc phí mới trùng khoảng ngày và khoảng giá trị với một bậc đang hiệu lực hoặc đang chờ duyệt sẽ bị từ chối với `FEE_SCHEDULE_OVERLAP`.
+
+## Tab Securities & Issuers
+
+**Securities Master** liệt kê mọi công cụ với **Ticker**, **Asset Class**, **Exchange**, **Lot Size**, **Price Limit (%)**, **Listing Date**, **30D Avg Vol** và **Active**.
+
+- **Lot Size** là lô chẵn: khối lượng lệnh phải là bội số của nó.
+- **Price Limit (%)** là biên độ giá trong ngày. Giá của lệnh giới hạn phải nằm trong khoảng giá đóng cửa hôm trước cộng trừ tỷ lệ này.
+
+Để thêm chứng khoán, dùng biểu mẫu với vai trò `FUND_OPERATIONS`: nhập **Ticker**, chọn **Asset Class** (`EQUITY`, `BOND` hoặc `TERM_DEPOSIT`), **Exchange** (`HOSE`, `HNX`, `UPCOM` hoặc `OTC`), **Issuer**, **Lot Size**, và nếu có **Listing Date (opt)**, **30D Avg Vol (opt)**, rồi nhấn **Create Security**.
+
+**Issuers** liệt kê **Code**, **Name** và **Circulating Shares**. Số cổ phiếu đang lưu hành dùng cho giới hạn Thông tư 98 về tỷ lệ sở hữu cổ phiếu của một tổ chức phát hành. Thêm tổ chức phát hành bằng **Code**, **Name** và **Group**, rồi nhấn **Add Issuer**.
+
+**Related-Party Groups** liệt kê **Group Code** và **Name**. Một nhóm liên kết các tổ chức phát hành có quan hệ với nhau để bộ kiểm tra tuân thủ áp dụng giới hạn theo nhóm. Thêm nhóm bằng **Group Code** và **Group Name**, rồi nhấn **Add Group**.
+
+<Note>
+Một số trường bị khóa khi có quỹ đang nắm giữ chứng khoán hoặc tổ chức phát hành đó. Đổi tổ chức phát hành của chứng khoán đang nắm giữ trả về `HELD_SECURITY_IMMUTABLE`. Đổi nhóm hoặc số cổ phiếu lưu hành của tổ chức phát hành đang nắm giữ trả về `HELD_ISSUER_IMMUTABLE`.
+</Note>
+
+## Tab Benchmarks & Profiles
+
+**Benchmarks & Constituent Weights** hiển thị các mã thành phần của benchmark đang chọn với **Ticker** và **Target Weight (%)**, kèm ngày hiệu lực và giá trị chỉ số mới nhất. Vận hành quỹ có thể nạp hai loại file ở đây:
+
+- **Upload Benchmark Weights CSV**, rồi **PUT Weights**: thay toàn bộ tỷ trọng thành phần.
+- **Upload Benchmark Index Values CSV**, rồi **Upload Index**: thêm giá trị chỉ số tổng lợi nhuận.
+
+**Custodian Parser Profiles** liệt kê các cấu hình đọc sao kê đã lưu, với **Bank**, **Format**, **Status** và **Actions**. Cấu hình phải ở trạng thái `APPROVED` mới dùng được trên màn hình [Custodian Reconciliation](/vi/guide/custodian-reconciliation). `COMPLIANCE_CHECKER` duyệt hoặc từ chối cấu hình đang chờ tại đây.
+
+## Trang liên quan
+
+- [Định dạng file nhập](/vi/reference/import-files) cho file cut-over, benchmark và sao kê.
+- [Quy tắc tuân thủ](/vi/reference/compliance-rules) để biết các giới hạn theo tổ chức phát hành, nhóm và tỷ lệ sở hữu dùng dữ liệu này thế nào.
+- [Chu trình hằng ngày](/vi/guide/daily-cycle) cho những gì diễn ra sau Day 0.

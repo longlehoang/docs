@@ -32,7 +32,9 @@
               },
               {
                 "group": "Daily work",
-                "pages": []
+                "pages": [
+                  "en/guide/onboarding"
+                ]
               },
               {
                 "group": "Help",
@@ -77,7 +79,9 @@
               },
               {
                 "group": "Công việc hằng ngày",
-                "pages": []
+                "pages": [
+                  "vi/guide/onboarding"
+                ]
               },
               {
                 "group": "Hỗ trợ",

@@ -1,0 +1,182 @@
+---
+title: "Theo dõi danh mục, kiểm tra tuân thủ và đặt lệnh"
+description: "Xem tiền và vị thế, chạy kiểm tra Thông tư 98 trước giao dịch, đặt và duyệt lệnh, xem trước tái cơ cấu ETF và nhập giao dịch OTC trên Portfolio & Orders."
+sidebarTitle: "Danh mục và lệnh"
+keywords: ["danh mục", "tiền có thể giải ngân", "tiền đã thanh toán", "tiền theo ngày giao dịch", "sổ lệnh", "kiểm tra tuân thủ trước giao dịch", "Thông tư 98", "tái cơ cấu", "lô chẵn", "biên độ giá", "giao dịch OTC"]
+icon: "briefcase"
+---
+
+Màn hình **Portfolio & Orders** (địa chỉ `/portfolio`) là nơi quản lý danh mục xem quỹ đang nắm giữ gì và còn bao nhiêu tiền để giải ngân, thử một giao dịch với các giới hạn Thông tư 98 trước khi đặt, và gửi lệnh đi duyệt. Màn hình này cũng có phần xem trước tái cơ cấu ETF, giao dịch OTC thủ công, danh sách hạn chế và cổ phiếu cầm cố. Mọi số liệu đều theo quỹ và ngày định giá đang chọn trên thanh điều khiển.
+
+## Ai dùng màn hình này
+
+| Vai trò | Được làm gì ở đây |
+| :--- | :--- |
+| `PORTFOLIO_MANAGER` | Chạy kiểm tra tuân thủ, đặt và hủy lệnh, xuất lệnh đã duyệt, xem trước tái cơ cấu ETF, đề xuất nới cảnh báo (override), nhập giao dịch OTC, hạn chế cổ phiếu. |
+| `FUND_OPERATIONS` | Tạo quy tắc tuân thủ và mục danh sách hạn chế, nhập giao dịch OTC, hạn chế cổ phiếu, yêu cầu đảo giao dịch. |
+| `COMPLIANCE_CHECKER` | Duyệt hoặc từ chối lệnh, giao dịch OTC, yêu cầu đảo, quy tắc, override, mục danh sách hạn chế và hạn chế cổ phiếu. |
+| `ADMIN` | Không có quyền truy cập. |
+
+Mọi phê duyệt ở đây tuân theo [nguyên tắc kiểm soát 4 mắt](/vi/get-started/roles-and-approvals). Checker không thể duyệt hay từ chối bản ghi do chính mình tạo (`FOUR_EYES_VIOLATION`).
+
+## Tiền và vị thế
+
+Thẻ trên cùng có tiêu đề **Portfolio & Cash Summary**, kèm mã quỹ và ngày. Nhấn **Refresh** để tải lại. Sáu số liệu ở đầu thẻ:
+
+| Số liệu | Ý nghĩa |
+| :--- | :--- |
+| **Settled Cash (VND)** | Tiền thực có trong tài khoản ngân hàng của quỹ hôm nay. Số này phải khớp với Ngân hàng lưu ký. |
+| **Trade-Date Cash (VND)** | Tiền đã thanh toán, cộng tiền quỹ sẽ nhận (bán chưa thanh toán, cổ tức và coupon phải thu, tiền phát hành CCQ phải thu), trừ tiền quỹ phải trả (mua chưa thanh toán, tiền mua lại CCQ phải trả). Đây là số tiền nếu mọi giao dịch đã thực hiện đều đã thanh toán xong. |
+| **Projected T+1 / T+2 (VND)** | Tiền đã thanh toán dự kiến sau một và hai ngày làm việc, sau các khoản thu chi đến hạn. |
+| **Accrued Fee Payables (VND)** | Phí đã trích trước nhưng chưa trả. |
+| **Open Buy Orders Value (VND)** | Giá trị các lệnh mua đã đặt nhưng chưa khớp. |
+| **Investable Cash (VND)** | Số tiền quản lý danh mục còn được giải ngân. |
+
+Tiền có thể giải ngân được tính như sau:
+
+```text
+Investable Cash = Trade-Date Cash
+                - Accrued Fee Payables
+                - Min Cash Buffer (đặt theo từng quỹ)
+                - Open Buy Orders Value
+```
+
+Nếu quỹ không được phép dùng tiền bán trước khi thanh toán, X-Invest trừ thêm các khoản phải thu từ bán có ngày thanh toán sau hôm nay.
+
+Bảng vị thế có một dòng cho mỗi mã nắm giữ:
+
+| Cột | Ý nghĩa |
+| :--- | :--- |
+| **Ticker**, **Class** | Mã chứng khoán và loại tài sản. |
+| **Tradable Qty** | Số lượng quỹ nắm giữ và đã thanh toán. |
+| **Blocked Qty** | Số lượng đang bị cầm cố, phong tỏa hoặc hạn chế (xem phần Cầm cố và hạn chế cổ phiếu bên dưới). |
+| **Sellable Qty** | Tradable trừ Blocked. Lệnh bán không được vượt số này. |
+| **Unsettled Buy** | Cổ phiếu đã mua nhưng chưa về (cổ phiếu thanh toán sau hai ngày làm việc, T+2). |
+| **Pending CA** | Cổ phiếu từ cổ tức bằng cổ phiếu hoặc cổ phiếu thưởng: đã tính vào giá trị quỹ nhưng chưa bán được cho đến khi niêm yết. |
+| **Total Qty** | Toàn bộ số lượng quỹ sở hữu về kinh tế: tradable, unsettled buy và pending CA cộng lại. |
+| **W.Avg Cost** | Giá vốn bình quân gia quyền di động trên một cổ phiếu. |
+| **Mkt Price**, **Price Source / Date** | Giá dùng để định giá và nguồn của giá. |
+| **Market Value (VND)**, **Accrued Int (VND)** | Giá trị theo giá đó, và lãi dự thu của trái phiếu. |
+
+Xem [Thuật ngữ](/vi/reference/glossary) về thanh toán, sự kiện quyền và giá vốn bình quân gia quyền.
+
+## Kiểm tra giao dịch trước khi đặt
+
+**Pre-Trade Compliance Check** chạy giao dịch dự kiến qua các [quy tắc Thông tư 98](/vi/reference/compliance-rules) đã duyệt của quỹ mà không lưu gì.
+
+<Steps>
+  <Step title="Mô tả giao dịch">
+    Với vai trò `PORTFOLIO_MANAGER`, chọn **Security**, **Side** (`BUY` hoặc `SELL`), **Qty** và **Limit Price (VND)**.
+  </Step>
+  <Step title="Chạy kiểm tra">
+    Nhấn **Run Compliance Check**.
+  </Step>
+  <Step title="Đọc kết quả">
+    Bảng liệt kê từng quy tắc với **Rule**, **Scope**, **Measured (%)** và **Result**. `PASS` là đạt. `WARN` là vượt giới hạn mềm: vẫn đặt được, nhưng Checker phải duyệt override. `FAIL_BLOCK` là vượt giới hạn cứng: lệnh sẽ bị từ chối.
+  </Step>
+</Steps>
+
+## Đặt lệnh và lấy phê duyệt
+
+<Steps>
+  <Step title="Điền lệnh">
+    Trong **Order Entry (Pending Checker Approval)**, nhập **Client Order Ref** (tùy chọn), **Security**, **Side / Type** (`BUY` hoặc `SELL`, và `LIMIT`, `ATC` hoặc `ATO`), **Order Qty** và **Limit Price (VND)**.
+  </Step>
+  <Step title="Gửi lệnh">
+    Nhấn **Submit Order**. X-Invest chạy lại kiểm tra tuân thủ. Lệnh vào **Order Blotter** với trạng thái `PENDING`.
+  </Step>
+  <Step title="Xử lý cảnh báo">
+    Nếu có quy tắc trả về `WARN`, vào **Compliance Checks, Rules & Overrides**, chọn lần kiểm tra ở **Select WARN check...**, nhập **Override justification** và nhấn **Request Override**. Checker duyệt override.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` không phải người đặt lệnh nhấn **Approve** hoặc **Reject** trên dòng lệnh.
+  </Step>
+  <Step title="Gửi công ty chứng khoán">
+    Trong **Order Blotter**, tick các lệnh đã duyệt ở cột **Sel** rồi nhấn **Export Selected Approved**. X-Invest tải về file CSV để gửi công ty chứng khoán.
+  </Step>
+</Steps>
+
+Lệnh bị từ chối ngay khi gửi nếu:
+
+| Mã lỗi | Lý do |
+| :--- | :--- |
+| `INVALID_LOT_SIZE` | Khối lượng không phải bội số của **Lot Size** (lô chẵn khai báo ở Securities Master). |
+| `PRICE_BAND_VIOLATION` | Giá lệnh `LIMIT` nằm ngoài giá đóng cửa hôm trước cộng trừ **Price Limit (%)** của mã. |
+| `COMPLIANCE_FAIL_BLOCK` | Vi phạm quy tắc tuân thủ cứng. |
+| `INSUFFICIENT_TRADABLE_SHARES` | Lệnh bán lớn hơn số lượng được phép bán. |
+| `DUPLICATE_CLIENT_ORDER_REF` | Mã tham chiếu lệnh đã được dùng. |
+
+Checker không thể duyệt lệnh còn kết quả `FAIL_BLOCK` (`COMPLIANCE_FAIL_BLOCK`) hoặc còn `WARN` chưa có override được duyệt (`OVERRIDE_REQUIRED`).
+
+### Trạng thái lệnh
+
+| Trạng thái | Ý nghĩa |
+| :--- | :--- |
+| `PENDING` | Đã gửi, chờ Checker. |
+| `APPROVED` | Đã duyệt, sẵn sàng xuất cho công ty chứng khoán. |
+| `REJECTED` | Checker từ chối. |
+| `PARTIALLY_FILLED` | Đã nhập một phần kết quả khớp từ công ty chứng khoán. |
+| `EXECUTED` | Khớp toàn bộ. |
+| `CANCELLED` | Quản lý danh mục đã hủy. Có thể hủy lệnh `PENDING`, `APPROVED` hoặc `PARTIALLY_FILLED` bằng nút **Cancel**. |
+
+Kết quả khớp vào X-Invest khi vận hành quỹ nhập file giao dịch khớp của công ty chứng khoán ở [Market Data & Imports](/vi/guide/ingestion). Mỗi dòng khớp được gắn vào lệnh gốc.
+
+## Xem trước tái cơ cấu ETF
+
+**ETF Benchmark Rebalance Preview** dùng cho quỹ có benchmark. Nó tính các giao dịch cần làm để đưa quỹ về đúng tỷ trọng của benchmark.
+
+<Steps>
+  <Step title="Đặt tham số tùy chọn">
+    Với vai trò `PORTFOLIO_MANAGER`, nhập **Spread % (opt)** để bỏ qua các mã có độ lệch nhỏ hơn mức này, và **Cash Adj VND (opt)** để giả lập tiền vào hoặc ra.
+  </Step>
+  <Step title="Chạy xem trước">
+    Nhấn **Preview Rebalance Basket**.
+  </Step>
+  <Step title="Đọc rổ đề xuất">
+    Phần tóm tắt hiển thị **Projected GAV**, **Equity Budget**, **Net Buy + Est Fees** và **Sufficient Cash**. Bảng liệt kê **Ticker**, **Price**, **Cur Wt%**, **Tgt Wt%**, **Drift%**, **Target Qty**, **Delta Qty**, **Est Value (VND)**, **Volume Share (%)** và **Days to Liquidate**.
+  </Step>
+</Steps>
+
+Khối lượng mục tiêu được làm tròn xuống theo lô chẵn. Lệnh bán bị giới hạn ở số lượng được phép bán, nên phần xem trước không bao giờ đề xuất bán cổ phiếu đang bị phong tỏa hay còn chờ về từ sự kiện quyền. Phần xem trước không tạo lệnh: hãy nhập các lệnh bạn muốn ở **Order Entry**.
+
+Phần xem trước báo lỗi `NO_BENCHMARK` nếu quỹ không có benchmark, `NO_BENCHMARK_WEIGHTS` nếu benchmark chưa có mã thành phần, hoặc `MISSING_CONSTITUENT_PRICE` nếu một mã thành phần chưa có giá.
+
+## Quy tắc tuân thủ và override
+
+Thẻ **Compliance Checks, Rules & Overrides** liệt kê các lần kiểm tra (**Stage**, **Rule**, **Scope**, **Measured%**, **AMC%**, **Status**). Vận hành quỹ tạo quy tắc mới ở đây bằng cách chọn mã quy tắc, nhập **Max %** và **Min %**, chọn chế độ áp dụng (`HARD_BLOCK`, `SOFT_WARN_OVERRIDE` hoặc `PASSIVE_TRACK`) rồi nhấn **Stage Rule**. Checker kích hoạt bằng **Approve Rule**. Ý nghĩa từng mã quy tắc có ở [Quy tắc tuân thủ](/vi/reference/compliance-rules).
+
+Bảng override hiển thị **Rule / Scope**, **Reason**, **Status** và **Action**. Checker duyệt các override đang chờ ở đó.
+
+## Nhập giao dịch OTC
+
+Dùng **Manual OTC Trade & Trade Blotter** cho các giao dịch không đi qua file của công ty chứng khoán, ví dụ giao dịch trái phiếu thỏa thuận.
+
+<Steps>
+  <Step title="Nhập giao dịch">
+    Với vai trò `PORTFOLIO_MANAGER` hoặc `FUND_OPERATIONS`, điền **Broker Ref**, **Security**, **Side**, **Qty**, **Clean Price**, và khi cần **Accrued Int**, **Fee / Tax**, **Tax (VND)**, **Settle Date**.
+  </Step>
+  <Step title="Ghi nhận">
+    Nhấn **Book OTC Trade**. Giao dịch được kiểm tra với quy tắc tuân thủ và chờ ở trạng thái `PENDING`.
+  </Step>
+  <Step title="Duyệt">
+    Một `COMPLIANCE_CHECKER` khác nhấn **Approve** trên dòng giao dịch.
+  </Step>
+</Steps>
+
+### Đảo giao dịch
+
+Nếu ghi nhận nhầm, nhấn **Reverse** trên một giao dịch đã duyệt, hoặc tick nhiều giao dịch rồi nhấn **Reverse Selected Batch**. Sau đó Checker nhấn **Approve Reversal**. Chỉ đảo được giao dịch của ngày định giá đang mở (nếu không sẽ báo `NOT_DAY_T_TRADE`), và không được đảo nếu việc đó làm số lượng bị âm (`REVERSAL_NEGATIVE_BUCKET`).
+
+## Danh sách hạn chế
+
+**Restricted Lists & Equity Whitelists** chứa các mục loại `ISSUER_BLOCK`, `SECURITY_BLOCK` hoặc `SECURITY_WHITELIST`. Vận hành quỹ thêm mục kèm lý do và nhấn **Add Entry**. Checker duyệt. Để gỡ một mục đã duyệt, vận hành quỹ nhấn **Request Removal** và Checker nhấn **Approve Removal** hoặc **Reject Removal**. Trạng thái: `PENDING`, `APPROVED`, `REJECTED`, `REMOVE_PENDING`, `REMOVED`.
+
+## Cầm cố và hạn chế cổ phiếu
+
+**Share Pledges & Restrictions** chặn một phần cổ phiếu không cho bán. Vận hành quỹ hoặc quản lý danh mục chọn loại (`PLEDGE`, `LOCKUP` hoặc `RESTRICTION`), **Qty**, khoảng ngày và lý do, rồi nhấn **Restrict Shares**. Sau khi Checker duyệt, số lượng này hiện ở **Blocked Qty** và không còn bán được. Để gỡ, nhấn **Release**, Checker nhấn **Approve Release** hoặc **Reject Release**. Trạng thái: `PENDING`, `APPROVED`, `REJECTED`, `RELEASE_PENDING`, `RELEASED`.
+
+## Trang liên quan
+
+- [Quy tắc tuân thủ](/vi/reference/compliance-rules) cho mọi mã quy tắc và chế độ áp dụng.
+- [Market Data & Imports](/vi/guide/ingestion) để nhập kết quả khớp lệnh.
+- [Trạng thái](/vi/reference/statuses) để xem mọi giá trị trạng thái ở một nơi.

@@ -33,7 +33,8 @@
               {
                 "group": "Daily work",
                 "pages": [
-                  "en/guide/onboarding"
+                  "en/guide/onboarding",
+                  "en/guide/portfolio-and-rebalance"
                 ]
               },
               {
@@ -80,7 +81,8 @@
               {
                 "group": "Công việc hằng ngày",
                 "pages": [
-                  "vi/guide/onboarding"
+                  "vi/guide/onboarding",
+                  "vi/guide/portfolio-and-rebalance"
                 ]
               },
               {
